@@ -38,8 +38,13 @@ const privateProxy = (waitingUrl: URL) => auth((request) => {
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // The favicon also needs to load on the anonymous waiting page.
+  if ((request.method === "GET" || request.method === "HEAD") && path === "/favicon.ico") {
+    return NextResponse.next();
+  }
   // The standalone overlay shell contains no game data. Its read API also checks the OBS credential.
-  if (((request.method === "GET" || request.method === "HEAD") && path === "/gartic-feud/display") ||
+  if (((request.method === "GET" || request.method === "HEAD") && (path === "/gartic-feud/display" ||
+      /^\/gartic-feud\/sounds\/(?:intro|question|right|wrong|coin|turn|spin|stop|reveal|finish)\.mp3$/.test(path))) ||
       (request.method === "GET" && path === "/api/gartic-feud/display" &&
         canReadDisplay(request.headers.get("authorization"), process.env.AUTH_SECRET))) {
     return NextResponse.next({ headers: { "Cache-Control": "private, no-store" } });

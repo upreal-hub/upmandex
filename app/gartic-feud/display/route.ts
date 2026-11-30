@@ -1,58 +1,62 @@
 import { randomBytes } from "node:crypto";
 import { effectsScript } from "./effects";
-import { ambienceMarkup, stageMarkup, stageStyles } from "./stage";
-
-const styles = `
-*{box-sizing:border-box}
-body{margin:0;min-height:100dvh;color:#fff;font:700 clamp(13px,1.25vw,27px)/1.25 system-ui,sans-serif;background:
-radial-gradient(ellipse at 50% 0%,#1149a4,transparent 52%),
-radial-gradient(ellipse at 8% 92%,#1c5cb9,transparent 34%),
-radial-gradient(ellipse at 92% 92%,#164d9a,transparent 34%),#061632}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 30% 17% at 15% 100%,#77ccff54,transparent),radial-gradient(ellipse 40% 14% at 80% 102%,#b3e2ff58,transparent);filter:blur(14px)}
-main{position:relative;min-height:100dvh;display:grid;align-content:center;gap:clamp(12px,2vh,26px);padding:clamp(12px,2vw,45px)}
-header{text-align:center}h1,h2,p{margin:0}header p{color:#bce5ff}h1{font-size:clamp(25px,3.2vw,68px);text-shadow:0 0 24px #509eff}
-#stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.4fr) minmax(0,1fr);gap:clamp(8px,1.3vw,28px);align-items:stretch}
-.side{display:grid;grid-template-rows:1fr 1fr;gap:12px}
-.player{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;min-height:clamp(95px,22vh,300px);padding:10px;border:1px dashed #7bbaf580;border-radius:16px;text-align:center;color:#d0edff;overflow-wrap:anywhere}
-.player strong{font-size:1.1em;color:white}
-.award{position:absolute;bottom:24%;left:0;right:0;z-index:1;opacity:0;color:#baffd8;text-shadow:0 0 14px #19e786,0 2px 8px #022419;pointer-events:none;font-size:1.35em}
-.player.active{border:2px solid #c5f0ff;box-shadow:0 0 26px #319bff;background:linear-gradient(transparent 40%,#1669d974)}
-#board{position:relative;display:grid;align-content:center;gap:14px;padding:clamp(12px,1.7vw,35px);border:2px solid #45a8ff;border-radius:24px;background:#071b3eef;box-shadow:0 0 35px #327bd975, inset 0 0 34px #2b69a550}
-#prompt{font-size:clamp(17px,2.05vw,45px);text-align:center;overflow-wrap:anywhere}
-#tiles{display:grid;gap:clamp(4px,.65vh,10px)}
-.tile{display:grid;grid-template-columns:2ch 1fr auto;align-items:center;gap:10px;min-height:clamp(26px,4.5vh,49px);padding:5px 10px;border-radius:10px;background:linear-gradient(110deg,#1b64b6,#0e3d84)}
-.tile span:nth-child(2){overflow-wrap:anywhere}.tile strong{color:#b5e9ff}.tile.open{background:linear-gradient(110deg,#1276d3,#2055b5)}.tile.revealing{animation:reveal .38s ease-out}
-#status{text-align:center;min-height:1.25em;color:#bae3ff}#demo{color:#fff;text-align:center;font-size:.75em}
-#wrong{position:absolute;inset:0;display:grid;place-items:center;z-index:3;pointer-events:none;opacity:0;color:#ff304a;font-size:clamp(105px,18vw,325px);line-height:1;text-shadow:0 0 44px #f9002e,0 3px 20px #440013}
-#enable-audio{justify-self:center;padding:6px 12px;border:1px solid #b5e9ff;border-radius:8px;background:#103c7e;color:white;font:inherit;font-size:.68em}
-#rank{list-style:none;padding:0;margin:0;display:grid;gap:9px}#rank li{padding:10px;border-radius:10px;background:#174a99;overflow-wrap:anywhere}#rank.celebrate li{animation:reveal .65s both}
-#rank li:nth-child(2){animation-delay:.1s}#rank li:nth-child(3){animation-delay:.2s}#rank li:nth-child(4){animation-delay:.3s}
-[hidden]{display:none!important}
-@keyframes spin{to{transform:rotate(360deg)}}@keyframes reveal{from{opacity:.25;transform:translateY(7px) scale(.98)}to{opacity:1;transform:none}}
-@media(max-width:650px) and (orientation:portrait){#stage{display:flex;flex-direction:column;gap:8px}.side{grid-template:1fr / 1fr 1fr}.player{min-height:48px;padding:5px}#board{gap:8px}main{align-content:start}}
-@media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01ms!important;animation-iteration-count:1!important}}
-${stageStyles}
-`;
+import { ambienceMarkup, playerMarkup, stageMarkup, stageStyles } from "./stage";
 
 const script = `
 const byId = id => document.getElementById(id);
 const status = byId("status");
-if (new URLSearchParams(location.search).get("motion") === "off") document.documentElement.dataset.motion = "off";
+const options = new URLSearchParams(location.search);
+const guides = options.get("guides") === "1";
+if (guides) document.documentElement.dataset.guides = "on";
+if (options.get("motion") === "off") document.documentElement.dataset.motion = "off";
 let token = location.hash.slice(1);
 try {
   if (token) sessionStorage.setItem("gartic-feud-token", token);
-  else token = sessionStorage.getItem("gartic-feud-token") || "";
+  else if (!guides) token = sessionStorage.getItem("gartic-feud-token") || "";
 } catch {}
 let previous;
 let wheelFade;
+let wheelResultTimer;
+let wheelMotion;
 ${effectsScript}
 function node(tag, text) {
   const item = document.createElement(tag);
   item.textContent = text;
   return item;
 }
+function appendStats(caption, stats, live, stagger) {
+  const block = node("div", "");
+  block.className = "answer-stat";
+  const number = typeof stats.value === "number" ? node("span", "") : null;
+  const formatted = new Intl.NumberFormat("en-US");
+  if (number) {
+    const unit = stats.unit ? " " + stats.unit : "";
+    number.textContent = formatted.format(stats.value) + unit;
+    block.append(number);
+  }
+  if (stats.detail) block.append(node("span", stats.detail));
+  if (stats.source) block.title = stats.source;
+  if (!block.children.length) return;
+  caption.append(block);
+  if (!live || reducedMotion()) return;
+  const delay = 340 + stagger * 55;
+  animate(block, [{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], 260, delay, "backwards");
+  if (number) {
+    const start = performance.now() + delay;
+    const count = now => {
+      if (!number.isConnected) return;
+      const progress = Math.max(0, Math.min(1, (now - start) / 390));
+      number.textContent = formatted.format(Math.round(stats.value * progress)) + (stats.unit ? " " + stats.unit : "");
+      if (progress < 1) requestAnimationFrame(count);
+    };
+    number.textContent = "0" + (stats.unit ? " " + stats.unit : "");
+    requestAnimationFrame(count);
+  }
+}
 function hideWheel() {
   clearTimeout(wheelFade);
+  clearTimeout(wheelResultTimer);
+  wheelMotion?.cancel();
   byId("wheel").hidden = true;
   byId("disc").classList.remove("spinning");
 }
@@ -62,8 +66,13 @@ function renderWheel(state, live, fresh) {
   const result = byId("roulette-result");
   if (state.spinning) {
     clearTimeout(wheelFade);
-    disc.style.transform = "";
-    disc.classList.add("spinning");
+    if (!previous?.spinning || wheel.hidden) {
+      wheelMotion?.cancel();
+      disc.style.transform = "";
+      disc.classList.remove("landed");
+      for (const label of disc.children) label.classList.remove("selected");
+      disc.classList.add("spinning");
+    }
     result.hidden = true;
     wheel.hidden = false;
     return;
@@ -80,14 +89,30 @@ function renderWheel(state, live, fresh) {
   const rotation = matrix === "none" ? 0 : new DOMMatrixReadOnly(matrix);
   const from = rotation ? Math.atan2(rotation.b, rotation.a) * 180 / Math.PI : 0;
   const stop = -90 * winner;
-  const destination = from + ((stop - from) % 360 + 360) % 360;
+  const destination = from + ((stop - from + 900) % 360 - 180);
+  const duration = reducedMotion() ? 0 : 460;
   disc.classList.remove("spinning");
   disc.style.transform = "rotate(" + stop + "deg)";
-  if (!reducedMotion()) animate(disc, [{ transform: "rotate(" + from + "deg)" }, { transform: "rotate(" + destination + "deg)" }], 650);
+  if (duration) {
+    wheelMotion = disc.animate([
+      { transform: "rotate(" + from + "deg)" },
+      { transform: "rotate(" + (destination + Math.sign(destination - from) * 3) + "deg)", offset: .84 },
+      { transform: "rotate(" + destination + "deg)" },
+    ], { duration, easing: "cubic-bezier(.18,.7,.25,1)" });
+  }
   result.textContent = "First player: " + (winner + 1) + " · " + state.players[winner].name;
-  result.hidden = false;
   wheel.hidden = false;
-  burst(178);
+  const settle = () => {
+    disc.classList.add("landed");
+    Array.from(disc.children).forEach((label, i) => {
+      label.classList.toggle("selected", i === winner);
+      label.style.setProperty("--label-angle", -stop + "deg");
+    });
+    result.hidden = false;
+    burst(178, 16);
+  };
+  if (duration) wheelResultTimer = setTimeout(settle, duration);
+  else settle();
   clearTimeout(wheelFade);
   wheelFade = setTimeout(hideWheel, 1700);
 }
@@ -103,14 +128,26 @@ function render(state, live, fresh) {
     : state.phase === "ready" ? "Waiting for the wheel"
     : state.phase === "revealed" ? "Question complete" + winner : "";
   status.textContent = state.prompt ? turn + " · " + state.attemptsLeft + (state.attemptsLeft === 1 ? " attempt left" : " attempts left") : "";
-  byId("counter").textContent = "UPMANDEX Anniversary" + suffix;
+  byId("counter").textContent = suffix ? suffix.slice(3) : "Cloud Party Edition";
   byId("demo").hidden = !state.demo;
-  byId("prompt").textContent = state.prompt || (state.phase === "final" ? "Final standings" : "The game is about to begin");
+  const prompt = byId("prompt");
+  const promptText = state.prompt || (state.phase === "final" ? "Final standings" : "The game is about to begin");
+  if (questionChanged && introducing && previous?.prompt && !reducedMotion()) {
+    const outgoing = byId("prompt-out");
+    outgoing.textContent = previous.prompt;
+    animate(outgoing, [
+      { opacity: 1, transform: "none" },
+      { opacity: 0, transform: "translateY(-18px) scale(.96)" },
+    ], 230);
+  }
+  prompt.textContent = promptText;
+  prompt.classList.toggle("long-prompt", promptText.length > 90);
   renderWheel(state, live, fresh);
   state.players.forEach((player, i) => {
     const box = byId("player" + i);
     box.classList.toggle("active", i === state.active);
-    box.firstElementChild.textContent = player.number + " · " + player.name;
+    box.classList.toggle("long-name", player.name.length > 18);
+    box.querySelector(".player-name").textContent = player.name;
     if (!busyScore(i)) writeScore(i, player.score);
     const label = byId("wheel-name" + i);
     label.textContent = player.name;
@@ -122,13 +159,18 @@ function render(state, live, fresh) {
     if (!questionChanged && JSON.stringify(previous.answers[i]) === JSON.stringify(answer)) return;
     const tile = node("div", "");
     tile.className = "tile";
+    if (answer && answer.text.length > 46) tile.classList.add("long-answer");
     if (answer) {
       tile.classList.add("open");
       if (revealing && !awarded.has(i)) tile.classList.add("reveal-wave");
       else if (live && !questionChanged) tile.classList.add("revealing");
     }
     if (introducing) tile.classList.add("is-entering");
-    tile.append(node("span", String(i + 1)), node("span", answer ? answer.text : "—"), node("strong", answer ? String(answer.points) : ""));
+    const caption = node("div", "");
+    caption.className = "answer-caption";
+    caption.append(node("span", answer ? answer.text : "—"));
+    if (answer?.stats) appendStats(caption, answer.stats, live && !questionChanged, revealing && !awarded.has(i) ? i : 0);
+    tile.append(node("span", String(i + 1)), caption, node("strong", answer ? String(answer.points) : ""));
     if (tiles.children[i]) tiles.children[i].replaceWith(tile);
     else tiles.append(tile);
   });
@@ -143,6 +185,7 @@ function render(state, live, fresh) {
       const place = ranked.findIndex(other => other.score === player.score) + 1;
       const row = node("li", "#" + place + " · " + player.name + " · " + player.score + " pts");
       row.classList.toggle("first", place === 1);
+      row.setAttribute("data-place", String(place));
       return row;
     });
     if (previous?.phase !== "final" || JSON.stringify(previous.players) !== JSON.stringify(state.players)) {
@@ -181,23 +224,29 @@ async function refresh() {
   setTimeout(refresh, 750);
 }
 if (token) void refresh();
-else status.textContent = "Open the OBS link from the host panel.";
+else if (guides) {
+  byId("stage").hidden = false;
+  byId("prompt").textContent = "OBS placement preview";
+  status.textContent = "Remove ?guides=1 before going live.";
+} else status.textContent = "Open the OBS link from the host panel.";
 `;
 
 export function GET() {
   const nonce = randomBytes(18).toString("base64");
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Gartic Feud · OBS</title>
-<style nonce="${nonce}">${styles}</style></head><body>${ambienceMarkup}<main>
-<header><p id="counter">UPMANDEX Anniversary</p><h1>Gartic Feud</h1></header>
+<style nonce="${nonce}">${stageStyles}</style></head><body><main>${ambienceMarkup}
+<header><p>UPMANDEX Anniversary</p><h1>Gartic <span>Feud</span></h1></header>
 <p id="demo" hidden>Demo · Sample questions</p>
 <div id="stage" hidden>
-<div class="side"><div class="player" id="player0"><strong></strong><span class="score"></span><span class="award" aria-hidden="true"></span></div><div class="player" id="player1"><strong></strong><span class="score"></span><span class="award" aria-hidden="true"></span></div></div>
-<section id="board"><h2 id="prompt"></h2>${stageMarkup}<div id="wrong" aria-hidden="true">✕</div>
+<aside class="zone" id="chat-zone"><h2>LIVE CHAT</h2><div class="source-space" aria-hidden="true"><span>Twitch chat</span></div></aside>
+<aside class="zone" id="host-zone"><h2>UPREAL</h2><div class="source-space" aria-hidden="true"><span>Host PNGTuber</span></div></aside>
+<section id="board"><div id="prompt-wrap"><p id="counter">Cloud Party Edition</p><h2 id="prompt"></h2><p id="prompt-out" aria-hidden="true"></p></div>
+${stageMarkup}<div id="wrong" aria-hidden="true">✕</div>
 <div id="wheel" role="group" aria-label="Streamer wheel" hidden><div id="wheel-frame"><div id="disc">
-${[1, 2, 3, 4].map((number, i) => `<span class="wheel-label"><strong>${number}</strong><span id="wheel-name${i}"></span></span>`).join("")}
+${[1, 2, 3, 4].map((number, i) => `<span class="wheel-label"><span class="wheel-text"><strong>${number}</strong><span id="wheel-name${i}"></span></span></span>`).join("")}
 </div></div><p id="roulette-result" hidden></p></div><div id="tiles"></div><ol id="rank"></ol></section>
-<div class="side"><div class="player" id="player2"><strong></strong><span class="score"></span><span class="award" aria-hidden="true"></span></div><div class="player" id="player3"><strong></strong><span class="score"></span><span class="award" aria-hidden="true"></span></div></div>
+<div id="player-strip">${playerMarkup}</div>
 </div><p id="status" aria-live="polite">Connecting…</p><button type="button" id="enable-audio" hidden>Enable audio</button>
 </main><script nonce="${nonce}">${script}</script></body></html>`, {
     headers: {
@@ -205,7 +254,7 @@ ${[1, 2, 3, 4].map((number, i) => `<span class="wheel-label"><strong>${number}</
       "Cache-Control": "private, no-store",
       "Referrer-Policy": "no-referrer",
       "X-Robots-Tag": "noindex, nofollow",
-      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
     },
   });
 }

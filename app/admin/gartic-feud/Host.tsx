@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { Game, Setup } from "@/lib/gartic-feud";
+import type { AnswerStats, Game, Setup } from "@/lib/gartic-feud";
 
 type Snapshot = { revision: number; state: Game };
 const api = "/api/admin/gartic-feud";
@@ -76,12 +76,21 @@ export default function Host() {
       if (type === "obs") setObs(location.origin + "/gartic-feud/display#" + result.token);
       else if (type === "audio") setSnapshot(result);
       else accept(result);
-      setMessage(type === "setup" ? "Setup saved." : type === "audio" ? "OBS audio updated." : "");
+      setMessage(type === "setup" ? "Setup saved." : type === "anniversary" ? "Anniversary questions loaded."
+        : type === "audio" ? "OBS audio updated." : "");
     } catch (error) { setMessage((error as Error).message); }
     finally { setBusy(false); }
   }
 
   function edit(next: Setup) { setDraft(next); setDirty(true); }
+  function editStats(index: number, update: AnswerStats) {
+    if (!draft) return;
+    edit({ ...draft, questions: draft.questions.map((q, i) => i === editor ? {
+      ...q, answers: q.answers.map((a, j) => j === index ? {
+        ...a, stats: { ...a.stats, ...update },
+      } : a),
+    } : q) });
+  }
   function save(event: FormEvent) { event.preventDefault(); void act("setup", { setup: draft }); }
 
   const spinning = game?.phase === "playing" && game.wheel !== null && now < game.wheel.endsAt;
@@ -126,8 +135,13 @@ export default function Host() {
           <label key={i}>Player {i + 1}<input className={field} required maxLength={24} value={name} onChange={event =>
             edit({ ...draft, players: draft.players.map((value, index) => index === i ? event.target.value : value) })} /></label>)}</div>
         <label>Question to edit<select className={field} value={editor} onChange={event => setEditor(Number(event.target.value))}>
-          {draft.questions.map((q, i) => <option key={i} value={i}>{i + 1}. {q.text}</option>)}
+          {draft.questions.map((q, i) => <option key={i} value={i}>{i + 1}. {q.text}{q.provisional ? " (provisional)" : ""}</option>)}
         </select></label>
+        <label className="flex gap-2"><input type="checkbox" checked={draft.questions[editor].provisional === true}
+          onChange={event => {
+            const provisional = event.target.checked;
+            edit({ ...draft, questions: draft.questions.map((q, i) => i === editor ? { ...q, provisional } : q) });
+          }} />Mark question as provisional</label>
         <label>Question text<input className={field} required maxLength={150} value={draft.questions[editor].text} onChange={event =>
           edit({ ...draft, questions: draft.questions.map((q, i) => i === editor ? { ...q, text: event.target.value } : q) })} /></label>
         <div className="grid gap-2 sm:grid-cols-2">{draft.questions[editor].answers.map((answer, i) =>
@@ -143,11 +157,28 @@ export default function Host() {
                 edit({ ...draft, questions: draft.questions.map((q, j) => j === editor
                   ? { ...q, answers: q.answers.map((a, k) => k === i ? { ...a, points } : a) } : q) });
               }} /></label>
+            <details className="col-span-2 rounded-lg border border-sky-200 p-2">
+              <summary>Answer statistics</summary>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label>{draft.questions[editor].provisional ? "Watch time / statistic value" : "Value"}<input className={field}
+                  type="number" min={0} max={999999999} step={1} value={answer.stats?.value ?? ""}
+                  onChange={event => editStats(i, { value: event.target.value === "" ? undefined : event.target.valueAsNumber })} /></label>
+                <label>Unit<input className={field} maxLength={30} value={answer.stats?.unit ?? ""}
+                  onChange={event => editStats(i, { unit: event.target.value || undefined })} /></label>
+                <label className="col-span-2">Detail<input className={field} maxLength={220} value={answer.stats?.detail ?? ""}
+                  onChange={event => editStats(i, { detail: event.target.value || undefined })} /></label>
+                <label className="col-span-2">Source<input className={field} maxLength={100} value={answer.stats?.source ?? ""}
+                  onChange={event => editStats(i, { source: event.target.value || undefined })} /></label>
+              </div>
+            </details>
           </div>)}</div>
         <label className="flex gap-2"><input type="checkbox" checked={draft.demo} onChange={event => edit({ ...draft, demo: event.target.checked })} />
           Mark as demo</label>
         <div className="flex flex-wrap gap-2">
           <button className={button} disabled={busy || !dirty}>Save setup</button>
+          <button className={button} type="button" disabled={busy} onClick={() => {
+            if (confirm("Replace all saved questions and unsaved edits with the Anniversary questions?")) void act("anniversary");
+          }}>Load Anniversary questions</button>
           <button className={button} type="button" disabled={busy || dirty} onClick={() => void act("start")}>Start and show question 1</button>
         </div>
       </form> : <>
@@ -156,6 +187,7 @@ export default function Host() {
           <ol>{ranking?.map(({ name, i, score }) => <li key={i}>#{ranking.findIndex(player => player.score === score) + 1} {name} · {score} pts</li>)}</ol>
         </section> : <section className="space-y-3 rounded-2xl bg-sky-50 p-4">
           <h2 className="text-xl font-black">Question {game.question + 1}/12 · {question?.text}</h2>
+          {question?.provisional && <p>Provisional · Editorial estimate</p>}
           <p>{game.attempts}/8 attempts · {spinning ? "Wheel spinning…" : active !== null
             ? `Turn: ${game.players[active]}` : game.phase === "revealed" ? "Question complete" : "Waiting for the wheel"}</p>
           {game.wheel && !spinning && <p>First player · {game.players[game.wheel.player]}</p>}

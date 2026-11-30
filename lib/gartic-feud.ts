@@ -1,7 +1,8 @@
 import { randomInt } from "node:crypto";
 
-export type Answer = { text: string; points: number };
-export type Question = { text: string; answers: Answer[] };
+export type AnswerStats = { value?: number; unit?: string; detail?: string; source?: string };
+export type Answer = { text: string; points: number; stats?: AnswerStats | null };
+export type Question = { text: string; answers: Answer[]; provisional?: boolean };
 export type Setup = { players: string[]; questions: Question[]; demo: boolean };
 type Phase = "idle" | "ready" | "playing" | "revealed" | "final";
 export type AudioSettings = { volume: number; muted: boolean };
@@ -32,6 +33,21 @@ const text = (v: unknown, max: number): v is string =>
   typeof v === "string" && v.trim().length > 0 && v.length <= max;
 const integer = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
+
+function parseAnswerStats(input: unknown): AnswerStats | null | undefined {
+  if (input === undefined || input === null) return input;
+  const { value, unit, detail, source } = object(input);
+  if ((value !== undefined && (!integer(value, 0, 999999999))) ||
+      (unit !== undefined && !text(unit, 30)) ||
+      (detail !== undefined && !text(detail, 220)) ||
+      (source !== undefined && !text(source, 100))) throw new InvalidMove("Invalid answer statistics.");
+  const stats: AnswerStats = {};
+  if (typeof value === "number") stats.value = value;
+  if (typeof unit === "string") stats.unit = unit.trim();
+  if (typeof detail === "string") stats.detail = detail.trim();
+  if (typeof source === "string") stats.source = source.trim();
+  return Object.keys(stats).length ? stats : null;
+}
 
 export function demoSetup(): Setup {
   return {
@@ -69,14 +85,15 @@ function parseSetup(input: unknown): Setup {
     throw new InvalidMove("Provide four player names, twelve questions, and a demo setting.");
   }
   return { demo, players: players.map(p => p.trim()), questions: questions.map(input => {
-    const { text: prompt, answers } = object(input);
+    const { text: prompt, answers, provisional } = object(input);
     if (!text(prompt, 150) || !Array.isArray(answers) || answers.length !== 8) {
       throw new InvalidMove("Each question must have exactly eight answers.");
     }
-    return { text: prompt.trim(), answers: answers.map(input => {
-      const { text: label, points } = object(input);
+    return { text: prompt.trim(), ...(provisional === true ? { provisional: true } : {}), answers: answers.map(input => {
+      const { text: label, points, stats: inputStats } = object(input);
       if (!text(label, 70) || !integer(points, 0, 999)) throw new InvalidMove("Invalid answer or points (0–999).");
-      return { text: label.trim(), points };
+      const stats = parseAnswerStats(inputStats);
+      return { text: label.trim(), points, ...(stats !== undefined ? { stats } : {}) };
     }) };
   }) };
 }
@@ -150,8 +167,8 @@ export function displayView(game: Game, now = Date.now()) {
   return {
     demo: game.demo, phase: game.phase, number: game.question + 1, prompt: question?.text ?? null,
     players: game.players.map((name, i) => ({ name, number: i + 1, score: game.scores[i] })),
-    answers: question?.answers.map(({ text, points }, i) =>
-      game.hits.includes(i) || game.phase === "revealed" ? { text, points } : null) ?? [],
+    answers: question?.answers.map(({ text, points, stats }, i) =>
+      game.hits.includes(i) || game.phase === "revealed" ? { text, points, ...(stats ? { stats } : {}) } : null) ?? [],
     attemptsLeft: game.phase === "revealed" || game.phase === "final" ? 0 : 8 - game.attempts,
     active: activePlayer(game, now), spinning,
     wheelWinner: spinning ? null : game.wheel?.player ?? null,

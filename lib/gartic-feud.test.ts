@@ -91,6 +91,7 @@ test("actual handlers enforce owner role, per-revision writes and token-only OBS
   const { prisma } = await import("./prisma");
   const { proxy } = await import("../proxy");
   const { createGarticHostHandlers } = await import("./gartic-feud-host");
+  const { anniversarySetup, upgradeAnniversaryDemo } = await import("./gartic-feud-anniversary");
   const display = await import("../app/api/gartic-feud/display/route");
   const shell = await import("../app/gartic-feud/display/route");
   const { Script } = await import("node:vm");
@@ -111,20 +112,96 @@ test("actual handlers enforce owner role, per-revision writes and token-only OBS
     return [saved];
   }) as typeof prisma.$queryRaw;
   try {
+    const setup = anniversarySetup();
+    assert.equal(setup.questions.length, 12);
+    const answers = setup.questions.flatMap(q => {
+      assert.equal(q.answers.length, 8);
+      assert.equal(q.answers.reduce((total, answer) => total + answer.points, 0), 100);
+      return q.answers;
+    });
+    assert.equal(answers.length, 96);
+    assert.equal(setup.questions[0].answers[0].stats?.value, 1503);
+    assert.equal(setup.questions[11].answers[0].stats?.value, 3342);
+    assert.match(setup.questions[9].answers[0].stats?.detail ?? "", /upreal_ 3,017.*pumgumgum 606/);
+    const v5 = newGame(setup);
+    v5.questions = structuredClone(v5.questions);
+    delete v5.questions[0].answers[0].stats;
+    v5.questions[0].answers[1].stats = null;
+    v5.questions[0].answers[2].text = "Custom answer";
+    delete v5.questions[0].answers[2].stats;
+    const { addAnniversaryStats } = await import("./gartic-feud-anniversary");
+    const { upgradeTwitchQuestion } = await import("./gartic-feud-anniversary");
+    const old = structuredClone(v5);
+    old.questions[11].provisional = true;
+    old.questions[11].answers = ["Maiberet", "NataDeBarbie", "RottenAppleee", "ChefRossi",
+      "Zomblen", "SillyV", "Pokkilou", "Pumgumgum"].map((text, i) =>
+      ({ text, points: [30, 20, 15, 12, 9, 6, 5, 3][i], stats: { detail: "Estimated personal ranking" } }));
+    const refreshed = upgradeTwitchQuestion(old);
+    assert.deepEqual(refreshed.questions[11], setup.questions[11]);
+    assert.deepEqual(refreshed.questions.slice(0, 11), old.questions.slice(0, 11));
+    const active = move(old, { type: "start" });
+    assert.equal(upgradeTwitchQuestion(active), active);
+    old.questions[11].answers[0].stats = null;
+    assert.equal(upgradeTwitchQuestion(old), old);
+    const upgraded = addAnniversaryStats(v5);
+    assert.equal(upgraded.questions[0].answers[0].stats?.value, 1503);
+    assert.equal(upgraded.questions[0].answers[1].stats, null);
+    assert.equal(upgraded.questions[0].answers[2].stats, undefined);
+    assert.equal(answers.reduce((total, answer) => total + answer.points, 0), 1200);
+    assert.deepEqual([1, 4, 7].map(i => setup.questions[i].answers.map(a => a.points)), [
+      [30, 20, 15, 11, 6, 6, 6, 6],
+      [30, 20, 14, 14, 9, 6, 4, 3],
+      [30, 20, 15, 12, 7, 7, 6, 3],
+    ]);
+    assert.deepEqual(setup.questions.map(q => q.provisional ?? false), Array(12).fill(false));
+    assert.equal(setup.questions[5].answers[0].text, "Art / Drawing");
+    const demo = newGame();
+    demo.players[0] = "Custom host";
+    assert.equal(upgradeAnniversaryDemo(demo).players[0], "Custom host");
+    assert.deepEqual(upgradeAnniversaryDemo(demo).questions, setup.questions);
+    const runningDemo = move(demo, { type: "start" });
+    assert.equal(upgradeAnniversaryDemo(runningDemo), runningDemo);
+    demo.questions[0].answers[0].text = "Custom answer";
+    assert.equal(upgradeAnniversaryDemo(demo), demo);
+    let fullGame = move(newGame(setup), { type: "setup", setup });
+    assert.notEqual(fullGame.questions[11].provisional, true);
+    assert.deepEqual(fullGame.questions[11].answers.map(answer => answer.stats?.value), [3342, 2467, 2261, 2009, 1538, 1492, 1415, 1210]);
+    fullGame = move(fullGame, { type: "start" });
+    for (const [i, question] of setup.questions.entries()) {
+      const view = displayView(fullGame);
+      assert.equal(view.prompt, question.text);
+      assert.deepEqual(view.answers, Array(8).fill(null));
+      assert.equal("provisional" in view, false);
+      fullGame = move(fullGame, { type: "spin" }, 0, () => 0);
+      for (let answer = 0; answer < 8; answer++) {
+        fullGame = move(fullGame, { type: "hit", answer }, 3000);
+        assert.deepEqual(displayView(fullGame, 3000).answers[answer]?.stats, question.answers[answer].stats);
+        if (answer < 7) assert.equal(displayView(fullGame, 3000).answers[answer + 1], null);
+        assert.throws(() => move(fullGame, { type: "hit", answer }, 3000));
+      }
+      assert.equal(fullGame.question, i);
+      fullGame = move(fullGame, { type: "next" });
+    }
+    assert.equal(fullGame.phase, "final");
+    assert.equal(fullGame.scores.reduce((sum, score) => sum + score, 0), 1200);
     const request = (body: object, source = origin) => new Request(origin + "/api/admin/gartic-feud", {
       method: "POST", headers: { origin: source, "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     assert.equal((await proxy(new NextRequest(origin + "/gartic-feud/display")))?.headers.get("x-middleware-next"), "1");
     const html = await shell.GET().text();
-    assert.ok(!html.includes(demoSetup().questions[0].answers[0].text));
+    assert.ok(!html.includes(setup.questions[0].answers[0].text));
+    assert.ok(!html.includes(setup.questions[11].text));
     assert.doesNotThrow(() => new Script(html.match(/<script[^>]*>([\s\S]+)<\/script>/)![1]));
     assert.equal((await proxy(new NextRequest(origin + "/api/gartic-feud/display")))?.status, 401);
     assert.equal((await display.GET(new Request(origin + "/api/gartic-feud/display"))).status, 401);
+    assert.equal((await proxy(new NextRequest(origin + "/gartic-feud/sounds/stop.mp3")))?.headers.get("x-middleware-next"), "1");
+    assert.equal((await proxy(new NextRequest(origin + "/gartic-feud/sounds/private.mp3")))?.status, 307);
     assert.equal(reads, 0);
     assert.equal((await host.POST(request({ type: "start", revision: 0 }, "https://elsewhere.test"))).status, 403);
     twitchId = "222";
     assert.equal((await host.GET()).status, 403);
     assert.equal((await host.POST(request({ type: "obs" }))).status, 403);
+    assert.equal((await host.POST(request({ type: "anniversary", revision: 0 }))).status, 403);
     twitchId = "111";
     role = "USER";
     assert.equal((await host.POST(request({ type: "start", revision: 0 }))).status, 403);
@@ -139,10 +216,16 @@ test("actual handlers enforce owner role, per-revision writes and token-only OBS
     assert.deepEqual(writes.map(r => r.status).sort(), [200, 409]);
     const live = await (await display.GET(obs)).json();
     assert.deepEqual(live.answers, Array(8).fill(null));
-    assert.equal(live.prompt, demoSetup().questions[0].text);
+    assert.equal(live.prompt, setup.questions[0].text);
     assert.equal("questions" in live, false);
+    assert.equal(JSON.stringify(live).includes(setup.questions[11].text), false);
     assert.equal((await host.POST(request({ type: "reveal", revision: 1 }))).status, 200);
     assert.ok((await (await display.GET(obs)).json()).answers.every(Boolean));
+    assert.equal((await host.POST(request({ type: "anniversary", revision: 2 }))).status, 400);
+    assert.equal((await host.POST(request({ type: "reset", revision: 2, confirmation: "Reset" }))).status, 200);
+    const loaded = await host.POST(request({ type: "anniversary", revision: 3 }));
+    assert.equal(loaded.status, 200);
+    assert.deepEqual((await loaded.json()).state.questions, setup.questions);
   } finally {
 
     hook.deregister();

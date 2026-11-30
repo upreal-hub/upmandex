@@ -55,11 +55,10 @@ test("demo upgrade recognizes the complete untouched V1 deck and preserves edite
 });
 
 test("OBS queues visual and audio cues once, animates the score, and resumes silently after refresh or disconnect", () => {
-  const sounds: number[] = [];
+  const sounds: string[] = [];
   const visuals: [string, number][] = [];
   const elements = new Map<string, DisplayElement>();
   const timers = new Map<number, () => void>();
-  const intervals = new Map<number, () => void>();
   const frames = new Map<number, (time: number) => void>();
   let nextId = 0;
   let time = 0;
@@ -81,12 +80,11 @@ test("OBS queues visual and audio cues once, animates the score, and resumes sil
     return created;
   }
   byId("tiles").children = Array.from({ length: 8 }, (_, i) => byId("tile" + i));
-  class AudioContext {
-    state = "running"; currentTime = 0; destination = {};
-    resume = async () => {};
-    createGain = () => ({ connect() {}, disconnect() {}, gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} } });
-    createOscillator = () => ({ connect() {}, start() {}, stop() {},
-      frequency: { setValueAtTime(value: number) { sounds.push(value); }, exponentialRampToValueAtTime() {} } });
+  class Audio {
+    constructor(private readonly path: string) {}
+    addEventListener() {}
+    pause() {}
+    async play() { sounds.push(this.path.split("/").at(-1)!); }
   }
   const api = runInNewContext(`
     let previous;
@@ -96,11 +94,9 @@ test("OBS queues visual and audio cues once, animates the score, and resumes sil
       disconnect() { clearEffects(); cursor = null; },
     })
   `, {
-    byId, AudioContext, matchMedia: () => ({ matches: false }), performance: { now: () => time },
+    byId, Audio, matchMedia: () => ({ matches: false }), performance: { now: () => time },
     setTimeout: (fn: () => void) => (timers.set(++nextId, fn), nextId),
     clearTimeout: (id: number) => timers.delete(id),
-    setInterval: (fn: () => void) => (intervals.set(++nextId, fn), nextId),
-    clearInterval: (id: number) => intervals.delete(id),
     requestAnimationFrame: (fn: (time: number) => void) => (frames.set(++nextId, fn), nextId),
     cancelAnimationFrame: (id: number) => frames.delete(id),
   });
@@ -118,7 +114,7 @@ test("OBS queues visual and audio cues once, animates the score, and resumes sil
   game = move(game, { type: "start" }, 100);
   api.push(displayView(game, 100));
   assert.ok(visuals.some(([target, duration]) => target === "show-card" && duration === 1420));
-  assert.ok(sounds.includes(392));
+  assert.ok(sounds.includes("intro.mp3"));
   const introductionCount = visuals.length;
   api.push(displayView(game, 200));
   assert.equal(visuals.length, introductionCount);
@@ -128,17 +124,16 @@ test("OBS queues visual and audio cues once, animates the score, and resumes sil
   assert.equal(visuals.length, introductionCount);
   game = move(game, { type: "spin" }, 1000, () => 0);
   api.push(displayView(game, 1001));
-  assert.equal(intervals.size, 1);
-  assert.ok(sounds.includes(285));
+  assert.ok(sounds.includes("spin.mp3"));
   api.push(displayView(game, 4000));
-  assert.equal(intervals.size, 0);
-  assert.ok(sounds.includes(960));
+  advance();
+  assert.ok(sounds.includes("stop.mp3"));
   game = move(game, { type: "miss" }, 4100);
   game = move(game, { type: "hit", answer: 0 }, 4200);
   api.push(displayView(game, 4250));
   assert.ok(visuals.some(([target, duration]) => target === "wrong" && duration === 1250));
   api.push(displayView(game, 4400));
-  assert.equal(sounds.filter(pitch => pitch === 145).length, 1);
+  assert.equal(sounds.filter(pitch => pitch === "wrong.mp3").length, 1);
   advance();
   assert.ok(visuals.some(([target]) => target === "tile0"));
   assert.equal(byId("player1.award").textContent, "+40 pts");
@@ -163,11 +158,11 @@ test("OBS queues visual and audio cues once, animates the score, and resumes sil
   game = move(game, { type: "reveal" }, 5200);
   api.push(displayView(game, 5200));
   advance();
-  assert.ok(sounds.includes(380) && sounds.includes(590));
+  assert.ok(sounds.includes("reveal.mp3"));
   assert.ok(visuals.some(([target]) => target === "round-note"));
   game = move({ ...game, question: 11 }, { type: "next" }, 5300);
   api.push(displayView(game, 5300));
-  assert.ok(sounds.includes(1047));
+  assert.ok(sounds.includes("finish.mp3"));
   assert.ok(visuals.some(([target]) => target === "winners"));
 });
 
@@ -178,7 +173,8 @@ test("the display renders long wheel names, the server winner, progressive revea
   type FakeElement = {
     hidden: boolean; textContent: string; className: string; children: FakeElement[];
     firstElementChild: { textContent: string }; parentElement: FakeElement | null;
-    style: { transform: string };
+    style: { transform: string; setProperty: () => void };
+    setAttribute: (name: string, value: string) => void;
     addEventListener: () => void;
     animate: () => { finished: Promise<void>; cancel: () => void };
     classList: {
@@ -195,7 +191,8 @@ test("the display renders long wheel names, the server winner, progressive revea
     return {
       hidden: false, textContent: "", className: "", children: [] as FakeElement[],
       firstElementChild: { textContent: "" }, parentElement: null as FakeElement | null,
-      style: { transform: "" },
+      style: { transform: "", setProperty() {} },
+      setAttribute() {},
       addEventListener() {},
       animate: () => ({ finished: Promise.resolve(), cancel() {} }),
       classList: {
@@ -250,4 +247,14 @@ test("the display renders long wheel names, the server winner, progressive revea
   api.render(displayView(game, 3500), true, game.events?.slice(-1));
   assert.equal(find("winners").textContent, "Joint winners: Streamer 1 & A Very Long Streamer");
   assert.deepEqual(find("rank").children.map(row => row.textContent.split(" ")[0]), ["#1", "#1", "#3", "#4"]);
+  for (const winner of [0, 3, 1, 2]) {
+    game = move(newGame(setup), { type: "start" }, 100);
+    api.render(displayView(game, 100), true, game.events);
+    game = move(game, { type: "spin" }, 200, () => winner);
+    api.render(displayView(game, 201), true, game.events?.slice(-1));
+    api.render(displayView(game, 3200), true, []);
+    assert.equal(find("disc").style.transform, "rotate(" + -90 * winner + "deg)");
+    assert.equal(find("roulette-result").textContent, "First player: " + (winner + 1) + " · " + setup.players[winner]);
+  }
+
 });

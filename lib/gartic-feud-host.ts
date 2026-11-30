@@ -16,7 +16,7 @@ export function createGarticHostHandlers(isGarticOwner: () => Promise<boolean>) 
         request.headers.get("content-type")?.split(";")[0] !== "application/json" ||
         !await isGarticOwner()) return reply({ error: "Primary administrator access required." }, 403);
     const raw = await request.text();
-    if (raw.length > 40000) return reply({ error: "The command is too large." }, 413);
+    if (raw.length > 80000) return reply({ error: "The command is too large." }, 413);
     let body;
     try { body = JSON.parse(raw); }
     catch { return reply({ error: "Invalid JSON." }, 400); }
