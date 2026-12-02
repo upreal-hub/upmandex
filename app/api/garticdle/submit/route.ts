@@ -16,7 +16,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply({ error: "Invalid origin." }, 403);
   const local = !!localKey(request);
-  const actor = local ? "local-preview" : (await auth())?.user?.twitchUserId;
+  const actor = (await auth())?.user?.twitchUserId ?? (local ? "local-preview" : undefined);
   if (!actor) {
     return reply({ error: "Sign in with Twitch to submit an OC." }, 401);
   }

@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "
 import { centered, cropImageStyle, fieldKeys, fields, parseCrop, type Crop, type Entry } from "@/lib/garticdle-fields";
 import styles from "./game.module.css";
 
-export default function Editor({entry,records,cancel,save,submission=false}: {entry?:Entry;records:Pick<Entry,"creator"|"clues">[];cancel:()=>void;save:(form:FormData)=>Promise<void>;submission?:boolean}) {
+export default function Editor({entry,records,cancel,save,submission=false,owner=false}: {entry?:Entry;records:Pick<Entry,"creator"|"clues">[];cancel:()=>void;save:(form:FormData)=>Promise<void>;submission?:boolean;owner?:boolean}) {
+  const [identity,setIdentity]=useState({name:entry?.name??"",creator:entry?.creator??""});
+  const [palette,setPalette]=useState(entry?.clues.colors?.join(", ")??"");
   const [upload,setUpload]=useState<{file:File;url:string}>();
   const [pendingUpload,setPendingUpload]=useState<{file:File;url:string}>();
   const urls=useRef(new Set<string>());
@@ -36,18 +38,20 @@ export default function Editor({entry,records,cancel,save,submission=false}: {en
     try{await save(form);}finally{setBusy(false);}
   }
   return <form className={styles.panel} onSubmit={submit}>
-    <h2>{entry?"Edit OC":"Add OC"}</h2>
+    <h2>{entry?"Edit OC":"Submit an OC"}</h2><div className={styles.editorLayout}><div className={styles.editorFields}><fieldset><legend>Character identity</legend>
     <div className={styles.formGrid}>
-      <label>OC Name <input name="name" required maxLength={80} defaultValue={entry?.name}/></label>
-      <label>Creator <input name="creator" required maxLength={80} defaultValue={entry?.creator} list="garticdle-creators"/></label>
+      <label>OC Name <input name="name" required maxLength={80} value={identity.name} onChange={event=>setIdentity({...identity,name:event.target.value})}/></label>
+      <label>Creator <input name="creator" required maxLength={80} value={identity.creator} onChange={event=>setIdentity({...identity,creator:event.target.value})} list="garticdle-creators"/></label>
       <datalist id="garticdle-creators">{[...new Set(records.map(oc=>oc.creator))].map(creator=><option key={creator} value={creator}/>)}</datalist>
-      {fieldKeys.map(field=><label key={field}>{fields[field]}
-        <input name={field} maxLength={240} defaultValue={entry?.clues[field]?.join(", ")??""}
+    </div></fieldset><fieldset><legend>Appearance</legend><div className={styles.formGrid}>{fieldKeys.filter(field=>field!=="features"&&field!=="accessories").map(field=><label key={field}>{fields[field]}
+        <input name={field} maxLength={240} defaultValue={field==="colors"?undefined:entry?.clues[field]?.join(", ")??""} value={field==="colors"?palette:undefined} onChange={field==="colors"?event=>setPalette(event.target.value):undefined}
           list={"garticdle-"+field} placeholder="Unknown"/>
         <datalist id={"garticdle-"+field}>{[...new Set(["Unknown","None","N/A",...records.flatMap(oc=>oc.clues[field]??[])])].map(value=><option key={value} value={value}/>)}</datalist>
       </label>)}
     </div>
-    <p>Separate multiple values with commas. Use None for a confirmed absence, N/A for a field that does not apply, or Unknown if unsure.</p>
+    <div className={styles.swatches} aria-label="Main color shortcuts">{["Blue","Lavender","Pink","Gold","Green","Black","White"].map(color=><button key={color} type="button" aria-label={"Add "+color} onClick={()=>setPalette(current=>[...new Set([...current.split(",").map(value=>value.trim()).filter(Boolean),color])].join(", "))} style={{background:color}} />)}</div>
+    </fieldset><fieldset><legend>Features and accessories</legend><div className={styles.formGrid}>{(["features","accessories"] as const).map(field=><label key={field}>{fields[field]}<input name={field} maxLength={240} placeholder="Unknown" defaultValue={entry?.clues[field]?.join(", ")}/></label>)}</div>
+    <p>Separate multiple values with commas. Use None for a confirmed absence, N/A for a field that does not apply, or Unknown if unsure.</p></fieldset></div><aside className={styles.editorPreview}><fieldset><legend>Illustration and crop</legend>
     <label>OC Picture <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{
       const next=e.target.files?.[0];
       if(!next)return;
@@ -75,16 +79,16 @@ export default function Editor({entry,records,cancel,save,submission=false}: {en
         <label>Zoom <input type="range" min="1" max="5" step=".05" value={draft.zoom} onChange={e=>setDraft({...draft,zoom:+e.target.value})}/></label>
         <label>Horizontal position <input type="range" min="-200" max="200" value={draft.x} onChange={e=>setDraft({...draft,x:+e.target.value})}/></label>
         <label>Vertical position <input type="range" min="-200" max="200" value={draft.y} onChange={e=>setDraft({...draft,y:+e.target.value})}/></label>
-        <button type="button" onClick={()=>{setCrop(draft);setDraft(undefined);if(pendingUpload){setUpload(pendingUpload);setPendingUpload(undefined);}}}>Confirm crop</button>
+        <button type="button" onClick={()=>setDraft({...centered,ratio:draft.ratio})}>Center image</button><button type="button" onClick={()=>{setCrop(draft);setDraft(undefined);if(pendingUpload){setUpload(pendingUpload);setPendingUpload(undefined);}}}>Confirm crop</button>
         <button type="button" onClick={()=>{setDraft(undefined);setPendingUpload(undefined);setImageError("");}}>Cancel crop</button>
       </div>:<button type="button" onClick={()=>setDraft(crop)}>Adjust crop</button>}
     </div>}
-    {submission && upload && <label className={styles.toggle}>
+    {(submission||owner) && upload && <label className={styles.toggle}>
       <input type="checkbox" name="pictureRights" value="confirmed" required />
       I own this illustration or have permission to publish it on UPMANDEX.
     </label>}
-    {!submission&&<label className={styles.toggle}><input type="checkbox" name="active" defaultChecked={entry?.active??false}/> Active in the playable catalogue</label>}
-    <div className={styles.adminToolbar}><button className={styles.action} disabled={!!draft||busy||!!imageError} type="submit">{busy?"Saving…":submission?"Submit OC":"Save OC"}</button>
+    {!submission&&!owner&&<label className={styles.toggle}><input type="checkbox" name="active" defaultChecked={entry?.active??false}/> Active in the playable catalogue</label>}
+    <div className={styles.cardPreview}><strong>{identity.name||"OC name"}</strong><span>Created by {identity.creator||"Creator"}</span>{palette&&<small>{palette}</small>}</div></fieldset></aside></div><div className={styles.adminToolbar}><button className={styles.action} disabled={!!draft||busy||!!imageError} type="submit">{busy?"Saving…":submission?"Submit OC":"Save OC"}</button>
       <button type="button" onClick={cancel}>Cancel</button></div>
   </form>;
 }

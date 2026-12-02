@@ -482,3 +482,36 @@ model GarticdleDay {
   date   String @id
   roster Json
 }
+
+
+model GarticdleClueSnapshot {
+  date String
+  ocId String
+  entry Json
+
+  @@id([date, ocId])
+}
+
+model GarticdlePixelDay {
+  date String @id
+  entry Json
+  picture Bytes
+  pictureType String
+}
+
+model GarticdleRun {
+  date String
+  mode String
+  player String
+  name String
+  avatar String?
+  ranked Boolean @default(true)
+  guesses Json @default("[]")
+  startedAt DateTime? @db.Timestamptz(6)
+  wonAt DateTime? @db.Timestamptz(6)
+  attempts Int @default(0)
+  elapsedMs Int?
+
+  @@id([date, mode, player])
+  @@index([date, mode, ranked, attempts, elapsedMs, wonAt, player], map: "GarticdleRun_board_idx")
+}

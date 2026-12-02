@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { dailyState, dailyWindow, guessDaily, sealProgress } from "@/lib/garticdle";
-import { localAdmin, sameOrigin } from "@/lib/garticdle-access";
+import { attempt, choice, dailyState, dailyWindow, guessDaily, sealProgress, type Attempt } from "@/lib/garticdle";
+import { garticPlayer, localAdmin, sameOrigin } from "@/lib/garticdle-access";
+import { readRun, recordGuess } from "@/lib/garticdle-dailies";
 import { getDaily } from "@/lib/garticdle-store";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -27,7 +28,15 @@ async function load(request: NextRequest) {
   }
   const cookie = practice ? "garticdle-practice-progress" : "garticdle-v2-progress";
   const progress = request.cookies.get(cookie)?.value;
-  return { secret, now, roster, answer, state: dailyState(now, secret, roster, progress, practice ?? undefined, answer), practice, cookie };
+  const state = dailyState(now, secret, roster, progress, practice ?? undefined, answer);
+  const player = practice ? null : await garticPlayer(request);
+  const run = player ? await readRun(window.date,"classic",player.id) : undefined;
+  if (run) {
+    state.attempts = run.guesses as Attempt[];
+    state.answer = run.wonAt ? state.attempts.at(-1)?.choice ?? null : null;
+    state.elapsedMs = run.elapsedMs;
+  }
+  return { secret, now, roster, answer, state, practice, cookie, player, run };
 }
 
 export async function GET(request: NextRequest) {
@@ -48,6 +57,15 @@ export async function POST(request: NextRequest) {
   const result = practice && input?.reset === true ? [] : guessDaily(state, input?.date, input?.id);
   if (typeof result === "string") {
     return NextResponse.json({ error: errors[result], state }, { status: result === "invalid" ? 400 : 409, headers });
+  }
+  if (current.player && answer) {
+    const guess = roster.find(oc => oc.id === input.id);
+    if (!guess) return NextResponse.json({error:errors.invalid},{status:400,headers});
+    const row = attempt(guess, answer);
+    const prior = current.run ? [] : state.attempts;
+    const saved = await recordGuess(state.date,"classic",current.player,row,prior.length === 0,prior);
+    if ("error" in saved) return NextResponse.json({error:errors[saved.error!]},{status:409,headers});
+    return NextResponse.json({...state,attempts:saved.guesses,answer:row.correct ? choice(answer) : null,elapsedMs:saved.elapsedMs},{headers});
   }
   const progress = sealProgress(state.date + (practice ? ":"+practice : ""), result, secret);
   const response = NextResponse.json(dailyState(now, secret, roster, progress, practice ?? undefined, answer), { headers });

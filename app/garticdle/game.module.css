@@ -176,3 +176,41 @@
 .lobbyCards > * { min-height: 5rem; gap: .18rem; padding: .65rem; background: #faf3ffed; color: #57348a; }
 .lobbyCards .comingCard { color: #615879; background: #f5f0f9dc; }
 .playCard:hover, .lobbyCards a:hover { outline: 2px solid #cba7ed; outline-offset: 3px; }
+.community { width:min(100%,1080px); margin:auto; padding:0 clamp(.5rem,3vw,2rem) 4rem; }
+.communityHero { text-align:center; padding:clamp(2rem,6vw,4rem) 1rem; margin-bottom:1.2rem; background:radial-gradient(ellipse at 50% 140%,#fdfaff 25%,transparent 65%),linear-gradient(130deg,#d7eaff,#ede0ff); border:1px solid #fff; border-radius:2.4rem; color:#28245a; box-shadow:0 10px 22px #32285a18; }
+.communityHero h1 { font-size:clamp(2.4rem,8vw,5.25rem); letter-spacing:-.06em; line-height:1; margin:0; color:#332964; }
+.communityHero p { margin:.75rem 0 0; }
+.modeGrid,.editorLayout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.modeCard,.ocCard { display:grid; gap:.45rem; color:#28245a; text-decoration:none; padding:clamp(1rem,3vw,2.4rem); border:1px solid #fff; border-radius:1.6rem; background:linear-gradient(148deg,#f8fbff,#d8ebff); box-shadow:0 9px 22px #32285a24; transition:transform .2s ease, box-shadow .2s ease; }
+.modeCard:nth-child(2) { background:linear-gradient(150deg,#fff8eb,#e0d1ff 70%); }
+.modeCard:hover,a.ocCard:hover { transform:translateY(-3px); box-shadow:0 14px 28px #32285a38; }
+.modeCard > span { font-size:2.4rem; color:#7651af; line-height:1; }
+.modeCard strong { font-size:clamp(1.35rem,4vw,2.15rem); }
+.modeCard p,.ocCard h2,.ocCard p { margin:0; }
+.modeCard small { justify-self:start; border-radius:99px; padding:.45rem .8rem; background:#fff; font-weight:750; }
+.communityNav,.filters { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.15rem 0; }
+.communityNav a { padding:.65rem .95rem; border-radius:99px; color:#302650; background:#f6eeff; border:1px solid #e6d7f5; font-weight:700; text-decoration:none; }
+.soon { text-align:center; font-size:.9rem; }
+.ocGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.8rem; margin:1rem 0; }
+.ocCard .portrait { width:5rem; height:5rem; font-size:2rem; background:#e4d8ff; }
+.attributes { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.75rem; }
+.attributes dt { font-weight:800; }
+.attributes dd { margin:0; }
+.filters label { display:grid; gap:.35rem; }
+.filters input,.filters select { min-width:9rem; padding:.55rem .7rem; border:1px solid #b1a3d8; border-radius:.6rem; color:#28245a; background:#fff; }
+.scoreWrap { overflow:auto; }
+.scores { width:100%; min-width:18rem; border-collapse:collapse; background:#fff; color:#28245a; }
+.scores th,.scores td { padding:.6rem; text-align:left; border-bottom:1px solid #e8ddff; }
+.scores tr[data-you=true] { background:#eee2ff; }
+.scores img { width:2rem; height:2rem; border-radius:50%; vertical-align:middle; margin-right:.45rem; }
+.pixelFrame { margin:1rem auto; width:min(100%,27rem); display:grid; place-items:center; }
+.pixelFrame img { width:100%; aspect-ratio:1; object-fit:contain; border-radius:1.3rem; background:#2c245a; box-shadow:0 0 0 4px #e6daff,0 10px 24px #25194833; }
+.pixelGuesses { display:flex; flex-wrap:wrap; gap:.65rem; }
+.editorLayout { margin:1rem 0; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:start; }
+.editorLayout fieldset { min-width:0; border:1px solid #cbbbeb; border-radius:1rem; padding:1rem; margin:0 0 1rem; background:linear-gradient(145deg,#fff,#f8f2ff); color:#302650; }
+.editorLayout legend { font-weight:800; padding:0 .4rem; }
+.swatches { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.7rem; }
+.swatches button { width:1.8rem; height:1.8rem; padding:0; border:2px solid #705994; border-radius:50%; }
+.cardPreview { display:grid; text-align:center; gap:.35rem; margin:.8rem 0 0; padding:.75rem; background:#e5ddff; border-radius:.8rem; }
+@media(max-width:650px) { .modeGrid,.editorLayout { grid-template-columns:1fr; } }
+@media(prefers-reduced-motion:reduce) { .modeCard,.ocCard { transition:none; } }

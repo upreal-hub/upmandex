@@ -20,7 +20,7 @@ async function loadDaily(endpoint: string, signal?: AbortSignal): Promise<DailyS
   return response.json();
 }
 
-function Countdown({ until, onEnd }: { until: number; onEnd: () => void }) {
+export function Countdown({ until, onEnd }: { until: number; onEnd: () => void }) {
   const [seconds, setSeconds] = useState<number>();
   useEffect(() => {
     let ended = false;
@@ -38,9 +38,10 @@ function Countdown({ until, onEnd }: { until: number; onEnd: () => void }) {
   return <div className={styles.timer}><span>Next Daily · Paris</span><strong>{digits}</strong></div>;
 }
 
-export default function Garticdle() {
-  const practice = useSearchParams().get("practice");
-  const endpoint = "/api/garticdle" + (practice ? "?practice=" + encodeURIComponent(practice) : "");
+export default function Garticdle({ pixel = false }: { pixel?: boolean }) {
+  const requestedPractice = useSearchParams().get("practice");
+  const practice = pixel ? null : requestedPractice;
+  const endpoint = (pixel ? "/api/garticdle/pixel" : "/api/garticdle") + (practice ? "?practice=" + encodeURIComponent(practice) : "");
   const [access, setAccess] = useState<{admin?:boolean}>({});
   useEffect(() => {
     void fetch("/api/garticdle/admin",{cache:"no-store"}).then(r=>r.json()).then(setAccess,()=>{});
@@ -105,8 +106,8 @@ export default function Garticdle() {
   async function share() {
     if (!daily?.answer) return;
     const count = daily.attempts.length;
-    const grid = daily.attempts.slice(-12).map(row => row.cells.map(cell => emoji[cell.match]).join("")).join("\n");
-    const result = (practice ? "Garticdle practice" : "Garticdle #" + daily.number) + " · " + count + (count === 1 ? " guess" : " guesses") + "\n" + (count > 12 ? "…\n" : "") + grid;
+    const grid = daily.attempts.slice(-12).map(row => pixel ? (row.correct ? "🟩" : "🟪") : row.cells.map(cell => emoji[cell.match]).join("")).join("\n");
+    const result = (practice ? "Garticdle practice" : (pixel ? "Garticdle Pixel #" : "Garticdle Classic #") + daily.number) + " · " + count + (count === 1 ? " guess" : " guesses") + "\n" + (count > 12 ? "…\n" : "") + grid;
     try {
       await navigator.clipboard.writeText(result);
       setNotice("Result copied.");
@@ -123,19 +124,25 @@ export default function Garticdle() {
         <span className={styles.sparkleOne} aria-hidden="true">✦</span><span className={styles.sparkleTwo} aria-hidden="true">✧</span>
         <div className={styles.heroCopy}>
           <div className={styles.daily}>{practice && daily ? "Local practice" : daily ? "Daily #" + String(daily.number).padStart(3, "0") : "Daily challenge"}</div>
-          <h1>Gartic<span>dle</span></h1>
-          <p>Guess a Gartic Phone community OC. A new mystery lands every day.</p>
+          <h1>{pixel ? "Pixel" : "Classic"} <span>Daily</span></h1>
+          <p>{pixel ? "An OC is hidden in the pixels. Each miss sharpens the picture." : "Follow nine clues to discover today’s community OC."}</p>
           {daily && !practice && <Countdown until={daily.endsAt} onEnd={refresh} />}
         </div>
         <div className={daily?.answer ? styles.revealed : styles.mystery}>
-          <Portrait character={daily?.answer ?? undefined} />
+          {!pixel && <Portrait character={daily?.answer ?? undefined} />}
           <strong>{daily?.answer?.name ?? "Mystery OC"}</strong>
           {daily?.answer && <span>by {daily.answer.creator}</span>}
         </div>
       </header>
 
       <section className={styles.board} aria-label="Daily puzzle">
+        {pixel && daily?.hasImage && <div className={styles.pixelFrame}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- server supplies the image permitted for this session */}
+          <img alt={daily.answer ? "Original illustration for " + daily.answer.name : "Pixelated mystery illustration"}
+            src={"/api/garticdle/pixel/image?day="+daily.date+"&revision="+daily.attempts.length} />
+        </div>}
         <div className={styles.gameTools}>
+          <Link href={"/garticdle/leaderboards?mode="+(pixel?"pixel":"classic")}>Leaderboard</Link>
           {access.admin && <Link href="/garticdle/admin">Manage OCs</Link>}
           {practice && daily && <button type="button" onClick={async()=>{
             const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reset:true})});
@@ -143,13 +150,14 @@ export default function Garticdle() {
           }}>Reset practice</button>}
         </div>
         {daily?.paused ? <p>Today’s Daily is paused. Try again tomorrow.</p>
-          : daily && !daily.choices.length && <p>No active OCs are available yet.</p>}
+          : daily && (!daily.choices.length || (pixel && !daily.hasImage)) && <p>{pixel ? "No illustrated OCs are available yet." : "No active OCs are available yet."}</p>}
         {daily?.answer ? <div className={styles.win}>
           <div><h2>Daily solved!</h2><p>{daily.attempts.length === 1 ? "Solved in 1 guess." : "Solved in " + daily.attempts.length + " guesses."}</p></div>
+          {daily.elapsedMs != null && <span className={styles.scoreTime}>{(daily.elapsedMs/1000).toFixed(1)} seconds</span>}
           <button type="button" className={styles.action} onClick={share}>Copy result</button>
         </div> : <div className={styles.guess}>
           <label htmlFor="garticdle-search">Make a guess</label>
-          <input ref={inputRef} id="garticdle-search" autoComplete="off" disabled={!daily?.choices.length || daily.paused || pending}
+          <input ref={inputRef} id="garticdle-search" autoComplete="off" disabled={!daily?.choices.length || daily.paused || (pixel && !daily.hasImage) || pending}
             placeholder="Search OC name or creator…" value={query} role="combobox" aria-autocomplete="list"
             aria-expanded={suggestions.length > 0} aria-controls="garticdle-suggestions"
             aria-activedescendant={suggestions[selected] ? "garticdle-option-" + selected : undefined}
@@ -169,7 +177,7 @@ export default function Garticdle() {
           {suggestions.length > 0 && <ul className={styles.suggestions} id="garticdle-suggestions" role="listbox" aria-label="Matching characters">
             {suggestions.map((character, i) => <li key={character.id} id={"garticdle-option-" + i} role="option"
               aria-selected={i === selected} onMouseDown={event => event.preventDefault()} onClick={() => void submit(character)}>
-              <Portrait character={character} /><span><b>{character.name}</b><small>by {character.creator}</small></span><i aria-hidden="true">↵</i>
+              {!pixel && <Portrait character={character} />}<span><b>{character.name}</b><small>by {character.creator}</small></span><i aria-hidden="true">↵</i>
             </li>)}
           </ul>}
           {daily && query.trim() && !suggestions.length && <p>No unguessed characters match.</p>}
@@ -179,10 +187,11 @@ export default function Garticdle() {
         {!daily && notice && <button className={styles.action} onClick={refresh}>Try again</button>}
         {!daily && !notice && <p role="status">Loading today’s Daily…</p>}
 
-        <div className={styles.legend} aria-label="Result key">
+        {!pixel && <div className={styles.legend} aria-label="Result key">
           {Object.entries(matchLabels).map(([key, label]) => <span className={styles[key as Match]} key={key}>{marks[key as Match]} {label}</span>)}
-        </div>
-        {daily && daily.attempts.length > 0 && <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Guess comparison">
+        </div>}
+        {pixel && !!daily?.attempts.some(row=>!row.correct) && <ul className={styles.pixelGuesses} aria-label="Incorrect guesses">{daily.attempts.filter(row=>!row.correct).map(row=><li key={row.choice.id}>{row.choice.name} · {row.choice.creator}</li>)}</ul>}
+        {!pixel && daily && daily.attempts.length > 0 && <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Guess comparison">
           <table><thead><tr><th scope="col">OC</th>{columns.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{[...daily.attempts].reverse().map(row => <tr key={row.choice.id}>
             <th scope="row"><Portrait character={row.choice} /><span>{row.choice.name}</span></th>
@@ -194,8 +203,8 @@ export default function Garticdle() {
         </div>}
         <details className={styles.rules}>
           <summary>How to play</summary>
-          <p>Choose an OC to compare their creator and documented attributes with today’s mystery OC. Yellow means the sets share at least one trait. Gray means one side is missing information. Keep guessing until you solve it.</p>
-          <p>Your progress stays in this browser until the Daily resets at midnight in Paris.</p>
+          <p>{pixel ? "Each incorrect guess reveals more pixels. The original illustration appears after victory." : "Choose an OC to compare nine attributes. Yellow marks a partial match and gray marks unknown information."}</p>
+          <p>The Daily resets at midnight in Paris. Sign in with Twitch to appear on the leaderboard.</p>
         </details>
       </section>
     </div>

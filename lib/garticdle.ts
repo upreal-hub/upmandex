@@ -7,13 +7,13 @@ export type Character = Entry;
 export type Choice = Pick<Character, "id" | "name" | "creator"> & { crop?: Crop; hasPortrait?: boolean };
 export type Match = "exact" | "partial" | "different" | "unknown";
 export type Attempt = { choice: Choice; cells: { values: string[]; match: Match }[]; correct: boolean };
-export type DailyState = { date: string; number: number; endsAt: number; choices: Choice[]; attempts: Attempt[]; answer: Choice | null; paused?: boolean };
+export type DailyState = { date: string; number: number; endsAt: number; choices: Choice[]; attempts: Attempt[]; answer: Choice | null; paused?: boolean; elapsedMs?: number | null; hasImage?: boolean };
 
 const paris = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
 const dayMs = 86_400_000;
 const dayOne = Date.parse("2026-11-25");
 
-function choice({ id, name, creator, crop, hasPortrait }: Character): Choice {
+export function choice({ id, name, creator, crop, hasPortrait }: Character): Choice {
   return { id, name, creator, crop: hasPortrait ? crop : undefined, hasPortrait };
 }
 
@@ -63,7 +63,7 @@ export function compare(guess?: string[], answer?: string[]): Match {
   return overlap ? "partial" : "different";
 }
 
-function attempt(guess: Character, answer: Character): Attempt {
+export function attempt(guess: Character, answer: Character): Attempt {
   return {
     choice: choice(guess),
     correct: guess.id === answer.id,

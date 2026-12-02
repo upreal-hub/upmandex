@@ -1,4 +1,5 @@
 import "server-only";
+import sharp from "sharp";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { type Entry, type Clues, type Crop } from "./garticdle-fields";
@@ -9,13 +10,13 @@ export const maxPortraitBytes = 4 * 1024 * 1024;
 type Image = { bytes: Buffer; type: string };
 type OCInput = { name:string; creator:string; active:boolean; clues:Clues; crop:Crop };
 
-export async function listOCs() {
+export async function listOCs(owner?: string) {
   return prisma.$queryRaw<Entry[]>`
     SELECT id, name, creator, active, clues, crop, ("picture" IS NOT NULL) AS "hasPortrait"
-    FROM "GarticdleOC" WHERE NOT deleted ORDER BY name, creator, id`;
+    FROM "GarticdleOC" WHERE NOT deleted AND (${owner ?? null}::text IS NULL OR "submittedBy"=${owner ?? null}) ORDER BY name, creator, id`;
 }
 
-export async function saveOC(id: string | null, input: OCInput, picture?: Image) {
+export async function saveOC(id: string | null, input: OCInput, picture?: Image, owner?: string) {
   const clues = JSON.stringify(input.clues), crop = JSON.stringify(input.crop);
   if (!id) {
     const next = randomBytes(9).toString("base64url");
@@ -23,9 +24,11 @@ export async function saveOC(id: string | null, input: OCInput, picture?: Image)
       VALUES (${next},${input.name},${input.creator},${input.active},${clues}::jsonb,${crop}::jsonb,${picture?.bytes ?? null},${picture?.type ?? null})
       ON CONFLICT DO NOTHING`) === 1;
   }
-  return (await prisma.$executeRaw`UPDATE "GarticdleOC" SET name=${input.name},creator=${input.creator},active=${input.active},
+  return (await prisma.$executeRaw`UPDATE "GarticdleOC" SET name=${input.name},creator=${input.creator},
+    active=CASE WHEN ${owner ?? null}::text IS NULL THEN ${input.active} ELSE active END,
     clues=${clues}::jsonb,crop=${crop}::jsonb,picture=COALESCE(${picture?.bytes ?? null},picture),
-    "pictureType"=COALESCE(${picture?.type ?? null},"pictureType") WHERE id=${id} AND NOT deleted`) === 1;
+    "pictureType"=COALESCE(${picture?.type ?? null},"pictureType") WHERE id=${id} AND NOT deleted
+    AND (${owner ?? null}::text IS NULL OR "submittedBy"=${owner ?? null})`) === 1;
 }
 
 export async function submitOC(actor: string, input: OCInput, picture?: Image) {
@@ -42,20 +45,31 @@ export async function submitOC(actor: string, input: OCInput, picture?: Image) {
     return count === 1 ? "active" : "duplicate";
   });
 }
-export async function removeOC(id: string) {
-  return (await prisma.$executeRaw`UPDATE "GarticdleOC" SET active=false,deleted=true WHERE id=${id} AND NOT deleted`) === 1;
+export async function removeOC(id: string, owner?: string) {
+  return (await prisma.$executeRaw`UPDATE "GarticdleOC" SET active=false,deleted=true WHERE id=${id} AND NOT deleted
+    AND (${owner ?? null}::text IS NULL OR "submittedBy"=${owner ?? null})`) === 1;
 }
 
-export async function getPicture(id: string, admin: boolean) {
+export async function getPicture(id: string, admin: boolean, owner?: string) {
   const [row] = await prisma.$queryRaw<{picture: Uint8Array; pictureType:string}[]>`
     SELECT picture,"pictureType" FROM "GarticdleOC" WHERE id=${id} AND picture IS NOT NULL AND
-    NOT deleted AND (${admin} OR active)`;
+    NOT deleted AND (${admin} OR active OR "submittedBy"=${owner ?? null})`;
   return row && portraitTypes.has(row.pictureType) ? row : null;
 }
 
 export async function getDaily(date: string, secret: string, practice: boolean) {
-  const roster = (await listOCs()).filter(oc => oc.active);
-  if (practice) return { roster, answer: undefined };
+  const active = (await listOCs()).filter(oc => oc.active);
+  if (practice) return { roster: active, answer: undefined };
+  await prisma.$executeRaw`INSERT INTO "GarticdleClueSnapshot" (date,"ocId",entry)
+    SELECT ${date}, entry->>'id', entry FROM jsonb_array_elements(${JSON.stringify(active)}::jsonb) AS source(entry)
+    ON CONFLICT (date,"ocId") DO NOTHING`;
+  const savedEntries = await prisma.$queryRaw<{entry:Entry[]}[]>`
+    SELECT jsonb_agg(entry) AS entry FROM "GarticdleClueSnapshot" WHERE date=${date}`;
+  const snapshots = new Map((savedEntries[0]?.entry ?? []).map(oc => [oc.id, oc]));
+  const roster = active.map(oc => {
+    const saved = snapshots.get(oc.id);
+    return saved ? {...oc, creator:saved.creator, clues:saved.clues} : oc;
+  });
   const [existing] = await prisma.$queryRaw<{roster:Entry[]}[]>`SELECT roster FROM "GarticdleDay" WHERE date=${date}`;
   if (existing) {
     const target = existing.roster[0];
@@ -81,5 +95,6 @@ export async function parsePicture(file: FormDataEntryValue | null): Promise<Ima
   if (!(file.type==="image/png" && png || file.type==="image/jpeg" && jpeg || file.type==="image/webp" && webp)) {
     throw new Error("The file contents do not match its format.");
   }
+  try { await sharp(bytes,{limitInputPixels:20_000_000}).stats(); } catch { throw new Error("Choose a readable image under 20 megapixels."); }
   return { bytes, type:file.type };
 }
