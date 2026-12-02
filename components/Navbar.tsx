@@ -34,7 +34,7 @@ const menus: Menu[] = [
     { label: "Other Websites", detail: "Visit neighbouring creative worlds", icon: "☁", href: "/guides/worlds" },
     { label: "Art", detail: "Browse community galleries", icon: "🎨", href: "/art" },
     { label: "Projects", detail: "Explore community projects", icon: "🛠️", href: "/projects" },
-    { label: "Gartic Feud", detail: "Anniversary stream event", icon: "🎤", href: "/gartic-feud" },
+    { label: "Garticdle", detail: "Daily community OC puzzle", icon: "✨", href: "/garticdle" },
     { label: "Stream", detail: "Visit upreal_’s Garticverse space", icon: "◷", href: "https://garticverse.com/s/upreal_" },
   ] },
   { label: "My Profile", intro: "Make your own corner of the sky.", icon: "✿", auth: true, items: [

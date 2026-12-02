@@ -461,3 +461,24 @@ model TwitchCommandCatalog {
   revision Int
   catalog  Json
 }
+
+model GarticdleOC {
+  id          String  @id
+  name        String
+  creator     String
+  active      Boolean @default(false)
+  deleted     Boolean @default(false)
+  clues       Json
+  crop        Json
+  picture     Bytes?
+  pictureType String?
+  submittedBy String?
+  submittedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([submittedBy, submittedAt])
+}
+
+model GarticdleDay {
+  date   String @id
+  roster Json
+}
