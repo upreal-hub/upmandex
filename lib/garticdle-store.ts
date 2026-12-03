@@ -40,9 +40,9 @@ export async function submitOC(actor: string, input: OCInput, picture?: Image) {
     if (row.count >= 5) return "limited";
     const id = randomBytes(9).toString("base64url");
     const count = await tx.$executeRaw`INSERT INTO "GarticdleOC" (id,name,creator,active,clues,crop,picture,"pictureType","submittedBy")
-      VALUES (${id},${input.name},${input.creator},true,${JSON.stringify(input.clues)}::jsonb,${JSON.stringify(input.crop)}::jsonb,
+      VALUES (${id},${input.name},${input.creator},${input.active},${JSON.stringify(input.clues)}::jsonb,${JSON.stringify(input.crop)}::jsonb,
         ${picture?.bytes ?? null},${picture?.type ?? null},${actor}) ON CONFLICT DO NOTHING`;
-    return count === 1 ? "active" : "duplicate";
+    return count === 1 ? input.active ? "active" : "pending" : "duplicate";
   });
 }
 export async function removeOC(id: string, owner?: string) {

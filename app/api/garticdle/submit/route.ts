@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { localKey, sameOrigin } from "@/lib/garticdle-access";
+import { localAdmin, sameOrigin } from "@/lib/garticdle-access";
 import { listOCs, submitOC } from "@/lib/garticdle-store";
 import { readOCForm } from "@/lib/garticdle-submission";
 
@@ -15,7 +15,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply({ error: "Invalid origin." }, 403);
-  const local = !!localKey(request);
+  const local = localAdmin(request);
   const actor = (await auth())?.user?.twitchUserId ?? (local ? "local-preview" : undefined);
   if (!actor) {
     return reply({ error: "Sign in with Twitch to submit an OC." }, 401);
@@ -27,9 +27,10 @@ export async function POST(request: NextRequest) {
   if (!form) return reply({ error: "Invalid form." }, 400);
   if (String(form.get("id") ?? "") || form.has("intent")) return reply({ error: "This form only creates OCs." }, 400);
   let parsed;
-  try { parsed = await readOCForm(form, true); }
+  try { parsed = await readOCForm(form, local, true); }
   catch (error) { return reply({ error: (error as Error).message }, 400); }
-  if (parsed.picture && form.get("pictureRights") !== "confirmed") {
+  if (!parsed.picture) return reply({ error: "A portrait is required." }, 400);
+  if (form.get("pictureRights") !== "confirmed") {
     return reply({ error: "Confirm you own the illustration or have permission to publish it." }, 400);
   }
   const status = await submitOC(actor, parsed.input, parsed.picture);

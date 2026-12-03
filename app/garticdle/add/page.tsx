@@ -1,5 +1,2 @@
-import Submission from "./Submission";
-
-export default function AddOCPage() {
-  return <Submission />;
-}
+import Garticdle from "../v4/Game";
+export default function Page() { return <Garticdle initialView="Submit an OC"/>; }

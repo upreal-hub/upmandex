@@ -1,5 +1,2 @@
-import Garticdle from "../Game";
-
-export default function PixelDaily() {
-  return <Garticdle pixel />;
-}
+import Garticdle from "../v4/Game";
+export default function Page() { return <Garticdle initialView="Play" initialMode="Pixel"/>; }

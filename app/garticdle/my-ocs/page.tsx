@@ -1,2 +1,2 @@
-import Community from "../Community";
-export default function Page() { return <Community view="mine"/>; }
+import Garticdle from "../v4/Game";
+export default function Page() { return <Garticdle initialView="My OCs"/>; }

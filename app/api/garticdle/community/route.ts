@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { garticPlayer, sameOrigin } from "@/lib/garticdle-access";
+import { statistics } from "@/lib/garticdle-statistics";
 import { dailyWindow } from "@/lib/garticdle";
 import { leaderboard, readRun } from "@/lib/garticdle-dailies";
 import { fieldKeys, type Field } from "@/lib/garticdle-fields";
@@ -12,6 +13,11 @@ const respond = (value:object,status=200) => NextResponse.json(value,{status,hea
 export async function GET(request:NextRequest) {
   const params=request.nextUrl.searchParams;
   const view=params.get("view");
+  if (view === "stats") {
+    const player=await garticPlayer(request);
+    if (!player) return respond({error:"Sign in with Twitch to view your statistics."},401);
+    return respond({player:{name:player.name,avatar:player.avatar},...await statistics(player.id,dailyWindow(Date.now()).date)});
+  }
   if (view === "mine") {
     const player=await garticPlayer(request);
     if (!player) return respond({error:"Sign in with Twitch to manage your OCs."},401);
@@ -60,11 +66,14 @@ export async function POST(request:NextRequest) {
   }
   if (form.has("intent")) return respond({error:"Invalid action."},400);
   let parsed;
-  try { parsed=await readOCForm(form,false); }
+  try { parsed=await readOCForm(form,false,true); }
   catch(error) { return respond({error:(error as Error).message},400); }
-  if (parsed.picture&&form.get("pictureRights")!=="confirmed") {
+  if (form.get("pictureRights")!=="confirmed") {
     return respond({error:"Confirm that you own the illustration or have permission to publish it."},400);
   }
+  const own=(await listOCs(player.id)).find(entry=>entry.id===id);
+  if (!own) return respond({error:"OC not found."},404);
+  if (!own.hasPortrait && !parsed.picture) return respond({error:"A portrait is required."},400);
   try {
     return await saveOC(id,parsed.input,parsed.picture,player.id) ? respond({ok:true}) : respond({error:"OC not found."},404);
   } catch(error) {
