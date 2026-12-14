@@ -33,6 +33,8 @@ type StreamCardPublicProfile = {
     | { kind: "achievement"; label: string; styleKey: string }
     | { kind: "default" };
   representedUpman: Awaited<ReturnType<typeof resolveStreamProfile>>["representedUpman"];
+  crop?: Awaited<ReturnType<typeof resolveStreamProfile>>["cardCrop"];
+  questGlow?: string;
   collection: { owned: number; total: number; percent: number };
 };
 
@@ -126,7 +128,9 @@ export async function resolveStreamCard(request: StreamProfileRequest): Promise<
     avatar: viewer.avatar,
     personId: person.id,
     profilePath: `/people/${encodeURIComponent(person.id)}`,
-    title: title?.label ?? null,
+    title: streamProfile.questTitle ?? title?.label ?? null,
+    ...(streamProfile.cardCrop?{crop:streamProfile.cardCrop}:{}),
+    ...(streamProfile.questGlow?{questGlow:streamProfile.questGlow}:{}),
     accent: streamProfile.accent,
     background: streamProfile.background,
     banner,
@@ -138,3 +142,4 @@ export async function resolveStreamCard(request: StreamProfileRequest): Promise<
     },
   };
 }
+

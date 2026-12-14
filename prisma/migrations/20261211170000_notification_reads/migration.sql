@@ -1,0 +1,6 @@
+CREATE TABLE "PersonNotificationRead" (
+  "personId" TEXT NOT NULL REFERENCES "Person"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "eventId" TEXT NOT NULL,
+  "readAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("personId", "eventId")
+);

@@ -14,7 +14,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const user = await prisma.user.findUnique({ where: { twitchUserId }, select: { id: true } });
   if (!user) return NextResponse.json({ success: false, error: "You can only customize your own profile" }, { status: 403 });
   try {
-    await updatePersonCosmeticLoadout(id, user.id, validation.data);
+    const clear = new URL(request.url).searchParams.get("legacySlot");
+    if (clear && !["questBackground","questGlow","questTitle"].includes(clear)) return NextResponse.json({success:false,error:"Invalid cosmetic slot"},{status:400});
+    await updatePersonCosmeticLoadout(id, user.id, validation.data, clear as "questBackground"|"questGlow"|"questTitle"|undefined);
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof PersonCustomizationError) {

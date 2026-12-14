@@ -41,7 +41,7 @@ export default function TwitchCommandsGuide({ catalog }: { catalog: CommandCatal
       </div>
       <div className={styles.art} aria-hidden="true">
         <Image className={styles.artSide} src="/upmans/discoupman.png" alt="" width={164} height={164} unoptimized />
-        <Image className={styles.artMain} src="/upmans/garticupman.png" alt="" width={240} height={240} unoptimized />
+        <Image className={styles.artMain} src="/upmans/normalupman.png" alt="" width={240} height={240} unoptimized />
       </div>
     </header>
     {catalog ? <>

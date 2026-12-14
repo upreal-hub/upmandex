@@ -97,6 +97,11 @@ model User {
   id               String        @id @default(cuid())
   twitchLogin      String        @unique
   twitchUserId     String?       @unique
+  discordUserId    String?       @unique
+  discordLinkState String?
+  discordLinkExpiresAt DateTime?
+  discordLinkedSince DateTime?
+  discordLinkedPersonId String?
   displayName      String
   avatar           String?
   role             UserRole      @default(USER)
@@ -116,8 +121,15 @@ model User {
 }
 
 model Person {
+  appearance PersonAppearance?
+  notificationReads PersonNotificationRead[]
+  questLevels QuestLevelRecord[]
+  capsuleBalance PullCapsuleBalance?
+  capsuleTransactions PullCapsuleTransaction[]
   id                               String                @id @default(cuid())
   displayName                      String
+  firstDiscordLinkedAt              DateTime?
+  communityActivity                 CommunityActivityEvent[]
   userId                           String?               @unique
   isPublic                         Boolean               @default(true)
   equippedTitleAchievementKey      String?
@@ -143,6 +155,20 @@ model Person {
   @@index([displayName])
   @@index([equippedCustomBackgroundId])
   @@index([equippedCustomBannerId])
+}
+
+model CommunityActivityEvent {
+  key       String   @id
+  personParticipationKey String? @unique
+  personId  String
+  kind      String
+  day       String
+  startedAt DateTime
+  endedAt   DateTime
+  amount    Int
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@index([personId, day, kind])
 }
 
 model ProfileCosmeticAsset {
@@ -475,6 +501,8 @@ model GarticdleOC {
   submittedBy String?
   submittedAt DateTime @default(now()) @db.Timestamptz(6)
 
+  pictureReview GarticdlePictureReview?
+
   @@index([submittedBy, submittedAt])
 }
 
@@ -514,4 +542,94 @@ model GarticdleRun {
 
   @@id([date, mode, player])
   @@index([date, mode, ranked, attempts, elapsedMs, wonAt, player], map: "GarticdleRun_board_idx")
+}
+
+model GarticdlePictureReview {
+  ocId        String @id
+  revision    String
+  picture     Bytes
+  pictureType String
+  crop        Json
+  oc          GarticdleOC @relation(fields: [ocId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+model PullCapsuleBalance {
+  personId  String @id
+  person    Person @relation(fields: [personId], references: [id], onDelete: Restrict)
+  available Int    @default(0)
+}
+
+model PullCapsuleTransaction {
+  key       String   @id
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Restrict)
+  amount    Int
+  source    String
+  eventId   String
+  reason    String
+  actorId   String?
+  createdAt DateTime @default(now())
+
+  @@index([personId, createdAt])
+}
+
+model PullCapsuleConfirmation {
+  id         String   @id
+  consumedAt DateTime @default(now())
+}
+
+model QuestLevelRecord {
+  personId    String
+  levelKey    String
+  reachedAt   DateTime @default(now())
+  claimedAt   DateTime?
+  capsules    Int?
+  person      Person @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@id([personId, levelKey])
+}
+
+model AdminRecord {
+  scope     String
+  key       String
+  revision  Int      @default(1)
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@id([scope, key])
+}
+
+model AdminOperation {
+  id        String   @id
+  actorId   String
+  scope     String
+  details   Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AdminUpmanArtwork {
+  id       String @id
+  original Bytes
+  rendered Bytes
+}
+
+model PersonNotificationRead {
+  personId    String
+  eventId     String
+  readAt      DateTime @default(now())
+  person      Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@id([personId, eventId])
+}
+
+model PersonAppearance {
+  personId String @id
+  representation String @default("auto")
+  questBackground String?
+  questGlow String?
+  questTitle String?
+  chat Json @default("{\"size\":100,\"zoom\":100,\"x\":50,\"y\":50}")
+  card Json @default("{\"size\":100,\"zoom\":100,\"x\":50,\"y\":50}")
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
 }

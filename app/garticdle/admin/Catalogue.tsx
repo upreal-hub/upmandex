@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { Entry } from "@/lib/garticdle-fields";
+import type { Crop, Entry } from "@/lib/garticdle-fields";
 import Editor from "../Editor";
 import Portrait from "../Portrait";
 import styles from "../game.module.css";
 
-type Status={admin:boolean;local:boolean;entries?:Entry[]};
+type Status={admin:boolean;local:boolean;entries?:Entry[];reviews?:{ocId:string;revision:string;crop:Crop}[]};
 const endpoint="/api/garticdle/admin";
 const load=()=>fetch(endpoint,{cache:"no-store"}).then(r=>r.json() as Promise<Status>);
 
@@ -35,6 +35,13 @@ export default function Catalogue() {
     form.set("id",oc.id);
     if(await send(form))setMessage("OC removed.");
   }
+  async function review(ocId:string,revision:string,approve:boolean) {
+    const form=new FormData();
+    form.set("intent",approve?"approve-picture":"reject-picture");
+    form.set("id",ocId);
+    form.set("revision",revision);
+    if(await send(form))setMessage(approve?"Illustration approved.":"Replacement declined. The existing portrait is unchanged.");
+  }
   return <main className={styles.page}><div className={styles.shell}>
     <header className={styles.adminHeading}><Link href="/garticdle">← Garticdle</Link><h1>OC catalogue</h1></header>
     {!status&&!message&&<p>Loading catalogue…</p>}
@@ -50,6 +57,16 @@ export default function Catalogue() {
       : <section className={styles.panel}>
         <div className={styles.adminToolbar}><label>Find an OC <input value={query} onChange={e=>setQuery(e.target.value)}/></label>
           <button type="button" className={styles.action} onClick={()=>setEditor("new")}>Add OC</button></div>
+        {!!status.reviews?.length&&<section aria-label="Illustrations awaiting review">
+          <h2>Illustrations awaiting review</h2>
+          {status.reviews.map(item=><div key={item.revision} className={styles.adminRow}>
+            <Portrait character={{id:item.ocId,name:"Proposed portrait",creator:"",hasPortrait:true,crop:item.crop}}
+              source={endpoint+"?id="+encodeURIComponent(item.ocId)+"&review="+encodeURIComponent(item.revision)}/>
+            <strong>{records.find(oc=>oc.id===item.ocId)?.name}</strong>
+            <button type="button" onClick={()=>void review(item.ocId,item.revision,true)}>Approve illustration</button>
+            <button type="button" onClick={()=>void review(item.ocId,item.revision,false)}>Decline replacement</button>
+          </div>)}
+        </section>}
         {!records.length&&<p>The V2 catalogue is empty. Add an OC to get started.</p>}
         {records.filter(oc=>(oc.name+" "+oc.creator).toLowerCase().includes(query.trim().toLowerCase())).map(oc=><div key={oc.id} className={styles.adminRow}>
           <Portrait character={oc}/><div><strong>{oc.name}</strong><small>by {oc.creator} · {oc.active?"Active":"Inactive · review before activating"}</small></div>

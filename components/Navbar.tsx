@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import LoginButton from "./LoginButton";
 import ThemeToggle from "./ThemeToggle";
@@ -45,18 +46,16 @@ const menus: Menu[] = [
   ] },
 ];
 
-export default function Navbar() {
+export default function Navbar({breach}: {breach:string}) {
+  const pathname = usePathname();
   const { data: session } = useSession();
   const navRef = useRef<HTMLElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const mobileRef = useRef<HTMLButtonElement>(null);
-  const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
+
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const visibleMenus = menus.filter((menu) => !menu.auth || session?.user);
-  const activeMenu = visibleMenus.find((menu) => menu.label === openMenu);
 
   const clearTimers = useCallback(() => {
     if (openTimer.current) clearTimeout(openTimer.current);
@@ -64,11 +63,6 @@ export default function Navbar() {
     openTimer.current = null;
     closeTimer.current = null;
   }, []);
-
-  function hoverMenu(label: string) {
-    clearTimers();
-    openTimer.current = setTimeout(() => setOpenMenu(label), 200);
-  }
 
   function leaveMenu() {
     clearTimers();
@@ -87,8 +81,7 @@ export default function Navbar() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (openMenu) triggers.current[openMenu]?.focus();
-      else if (mobileOpen) mobileRef.current?.focus();
+
       closeNavigation();
     };
     document.addEventListener("pointerdown", dismiss);
@@ -116,37 +109,21 @@ export default function Navbar() {
   ));
 
   return (
-    <nav ref={navRef} className="site-nav" aria-label="Primary navigation" onPointerLeave={(event) => { if (event.pointerType === "mouse") leaveMenu(); }} onPointerEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current); }}>
-      <div className={`site-nav-bar ${styles.bar}`}>
-        <Link href="/" className="brand-mark" aria-label="UPMANDEX home" onClick={closeNavigation}>
-          <Image src="/cloud-decorations/base_cloud.png" alt="" aria-hidden="true" width={32} height={28} className="brand-cloud" priority /><span className="brand-wordmark">UPMANDEX</span>
+    <nav ref={navRef} className="v30-reference v30-navigation" aria-label="Primary navigation" onPointerLeave={(event) => { if (event.pointerType === "mouse") leaveMenu(); }} onPointerEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current); }}>
+      <div className="hotbar site-nav-bar" data-breach={breach==="open"?"open":"closed"}>
+        <Link href="/" className="brand brand-mark" aria-label="UPMANDEX home" onClick={closeNavigation}>
+          <Image src="/v30/upmandex-crest.png" alt="" aria-hidden="true" width={44} height={44} priority /><span className="brand-wordmark">UPMANDEX</span>
         </Link>
-        <div className={`site-nav-desktop ${styles.desktop}`}>
-          {visibleMenus.map((menu) => <button key={menu.label} ref={(node) => { triggers.current[menu.label] = node; }} type="button"
-            className={`site-nav-link ${styles.trigger} ${openMenu === menu.label ? "is-active" : ""}`}
-            aria-expanded={openMenu === menu.label} aria-controls="uppy-mega-menu"
-            onPointerEnter={(event) => { if (event.pointerType === "mouse") hoverMenu(menu.label); }}
-            onFocus={() => { clearTimers(); setOpenMenu(menu.label); }}
-            onKeyDown={(event) => {
-              if ((event.key === "Tab" && !event.shiftKey) || event.key === "ArrowDown") {
-                const firstLink = menuRef.current?.querySelector<HTMLAnchorElement>("a[href]");
-                if (openMenu === menu.label && firstLink) { event.preventDefault(); firstLink.focus(); }
-              }
-            }}
-            onClick={() => { clearTimers(); setOpenMenu(menu.label); }}>
-            {menu.label}<span aria-hidden="true">⌄</span>
-          </button>)}
+        <div className="destinations">
+          {([["Upmans","/upmans"],["Garticdle","/garticdle"],["Customize Profile","/profile?view=customize"],["Stream","/stream"]] as const)
+            .map(([name,href])=><Link key={href} href={href} className="navlink portal-link" data-destination={name==="Customize Profile"?"customize":name.toLowerCase()} onClick={closeNavigation}
+              aria-current={pathname===href.split("?")[0]||pathname.startsWith(href.split("?")[0]+"/")?"page":undefined}><span className="portal-label">{name}</span></Link>)}
         </div>
-        <div className="site-nav-actions"><ThemeToggle /><div className="site-nav-login"><LoginButton /></div>
-          <button ref={mobileRef} type="button" className="mobile-menu-trigger" aria-label="Toggle navigation menu" aria-expanded={mobileOpen} aria-controls="mobile-navigation" onClick={() => { setMobileOpen((current) => !current); setOpenMenu(null); }}><span /><span /><span /></button>
+        <div className="controls">
+          {breach==="open"&&<Link className="breach-rift" href="/cloud-breach"><i className="rift-cut" aria-hidden="true"/><i className="rift-energy" aria-hidden="true"/><i className="rift-dust" aria-hidden="true">✦ · ✧ · ✦</i><i className="rift-stars" aria-hidden="true">✦ <b>·</b> ✧</i><span>Breach Open</span></Link>}
+          <ThemeToggle /><LoginButton />
         </div>
       </div>
-      {activeMenu && <div ref={menuRef} id="uppy-mega-menu" className={styles.menuBridge} onPointerEnter={clearTimers}>
-        <section className={styles.menu} data-world={activeMenu.label} aria-label={`${activeMenu.label} navigation`}>
-          <div className={styles.menuIntro}><span className={styles.menuIcon} aria-hidden="true">{activeMenu.icon}</span><div><strong>{activeMenu.label}</strong><p>{activeMenu.intro}</p></div><span className={styles.sparkle} aria-hidden="true">✦ · ✧</span></div>
-          <div className={styles.items}>{renderItems(activeMenu)}</div>
-        </section>
-      </div>}
       {mobileOpen && <div id="mobile-navigation" className={`mobile-navigation ${styles.mobile}`}>
         {visibleMenus.map((menu) => <section key={menu.label} className={styles.mobileGroup}>
           <button type="button" className={styles.mobileTrigger} aria-expanded={openMenu === menu.label} onClick={() => setOpenMenu((current) => current === menu.label ? null : menu.label)}>
@@ -158,3 +135,4 @@ export default function Navbar() {
     </nav>
   );
 }
+

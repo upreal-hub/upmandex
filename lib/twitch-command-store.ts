@@ -1,7 +1,17 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { changeCatalog, type CommandSnapshot } from "./twitch-command-catalog";
+import { changeCatalog, publicCommands, type CommandSnapshot } from "./twitch-command-catalog";
+let publicSnapshot:CommandSnapshot|undefined;
+
+export async function readPublicCommandCatalog():Promise<CommandSnapshot>{
+ const previous=publicSnapshot;
+ const [row]=await prisma.$queryRaw<{revision:number;catalog:CommandSnapshot["catalog"]|null}[]>`
+   SELECT revision,CASE WHEN revision=${previous?.revision??-1} THEN NULL ELSE catalog END AS catalog FROM "TwitchCommandCatalog" WHERE id='official'`;
+ if(!row)throw new Error("Twitch command catalog has not been initialized.");
+ if(row.catalog===null){if(previous?.revision!==row.revision)throw new Error("Invalid command snapshot");return previous;}
+ publicSnapshot={revision:row.revision,catalog:publicCommands(row.catalog)};return publicSnapshot;
+}
 
 export async function readCommandCatalog(): Promise<CommandSnapshot> {
   const [row] = await prisma.$queryRaw<CommandSnapshot[]>`

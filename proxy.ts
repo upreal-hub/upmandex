@@ -11,6 +11,8 @@ import { isEventUpmanAuthorized } from "@/lib/eventupman-auth";
 import { isStreamChatAuthorized } from "@/lib/stream-chat-auth";
 import { canReadDisplay } from "@/lib/gartic-feud-token";
 import { prisma } from "@/lib/prisma";
+import { managedArtFile } from "@/lib/upman-art-policy";
+import { mayReadProtectedArt } from "@/lib/upman-art-access";
 import { isStreamSpritePath, isStreamSubmissionRequest } from "@/lib/stream-media-path";
 
 const privateProxy = (waitingUrl: URL) => auth((request) => {
@@ -70,17 +72,41 @@ export async function proxy(request: NextRequest) {
   if (isPrivateSiteAuthPath(request.method, path)) {
     return NextResponse.next({ headers: { "Cache-Control": "private, no-store" } });
   }
-  if (await isSitePrivate()) {
+  // The OBS catalogue projects only public, normally pullable sprites.
+  if (request.method === "GET" && path === "/api/obs-sprites") return NextResponse.next();
+  const privateSite=await isSitePrivate();
+  if (request.method === "GET" || request.method === "HEAD") {
+    let sprite = path;
+    try { sprite=decodeURIComponent(path); } catch { /* Invalid paths are rejected by routing. */ }
+    if (isStreamSpritePath(sprite)) {
+      const headers = { "Cache-Control":"private, no-store" };
+      try {
+        const canonical=sprite.toLowerCase();
+        if (canonical==="/upmans/"+managedArtFile) {
+          return NextResponse.rewrite(new URL("/api/upman-art/"+managedArtFile,request.url),{headers});
+        }
+        const entries=await prisma.upman.findMany({
+          where:{image:{equals:canonical,mode:"insensitive"}},
+          select:{image:true,dexVisibility:true,rarity:true},
+        });
+        const protectedArt=entries.find(entry=>entry.dexVisibility!=="PUBLIC"||entry.rarity==="Secret");
+        if (protectedArt) {
+          return auth(async sessionRequest=>{
+            if(!await mayReadProtectedArt(protectedArt.image,privateSite,sessionRequest.auth?.user?.twitchUserId)){
+              return new Response(null,{status:404,headers});
+            }
+            return NextResponse.next({headers});
+          })(request,{params:Promise.resolve({})});
+        }
+        if (entries.length&&!request.nextUrl.search)return NextResponse.next({headers});
+      } catch {return new Response(null,{status:503,headers});}
+    }
+  }
+  if (privateSite) {
     if (request.method === "GET" || request.method === "HEAD") {
       const headers = { "Cache-Control": "private, no-store" };
       if (isStreamSubmissionRequest(path, request.nextUrl.search)) return NextResponse.next({ headers });
-      if (!request.nextUrl.search && isStreamSpritePath(path)) {
-        const publicSprite = await prisma.upman.findFirst({
-          where: { image: path, dexVisibility: "PUBLIC", rarity: { not: "Secret" } },
-          select: { id: true },
-        }).catch(() => null);
-        if (publicSprite) return NextResponse.next({ headers });
-      }
+
     }
     return privateProxy(new URL("/waiting", request.url))(request, { params: Promise.resolve({}) });
   }

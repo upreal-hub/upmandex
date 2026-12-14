@@ -1,72 +1,49 @@
 import Image from "next/image";
 import Link from "next/link";
+import EditorialText from "@/components/EditorialText";
+import { readPublicHomepage } from "@/lib/admin-v07-store";
+import { parseAdminRecord } from "@/lib/admin-v07-config";
 
-import HomeFeaturedUpmanCard from "@/components/HomeFeaturedUpmanCard";
-import { prisma } from "@/lib/prisma";
-import { publicUpmanWhere } from "@/lib/upman-visibility";
+import { readPublicCatalogue } from "@/lib/public-catalog-cache";
+import { getActiveTwitchStream } from "@/lib/twitch-live-stream";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function HomePage() {
-  const upmans = await prisma.upman.findMany({
-    where: publicUpmanWhere,
-    orderBy: [{ createdAt: "desc" }, { slug: "asc" }],
-    select: { slug: true, name: true, image: true, rarity: true, creator: true, firstOwner: true },
-  });
+  const [latest, {configuration,announcements}, stream] = await Promise.all([
+    readPublicCatalogue().then(rows=>[...rows].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||a.slug.localeCompare(b.slug)).slice(0,3)),
 
-  const totalUpmans = upmans.length;
-  const totalCreators = new Set(upmans.map((upman) => upman.creator)).size;
-  const totalFirstOwners = upmans.filter((upman) => upman.firstOwner).length;
-  const latestUpmans = upmans.slice(0, 3);
-
-  return (
-    <main className="home-page">
-      <section className="home-hero" aria-labelledby="home-title">
-        <div aria-hidden="true" className="sky-cloud sky-cloud-one" />
-        <div aria-hidden="true" className="sky-cloud sky-cloud-two" />
-        <div aria-hidden="true" className="sky-cloud sky-cloud-three" />
-        <div aria-hidden="true" className="sky-sparkle sky-sparkle-one">✦</div>
-        <div className="hero-copy">
-          <h1 id="home-title" className="hero-wordmark">UPMANDEX</h1>
-          <p className="hero-kicker">A sky full of tiny stories.</p>
-          <p className="hero-description">
-            Every Upman has a story. Meet the artists behind them, find your favourites, and give these little cloud-dwellers a place in your collection.
-          </p>
-          <Link href="/upmans" className="primary-button cloud-button">Explore the Upmandex <span aria-hidden="true">↗</span></Link>
-        </div>
-        <div className="hero-orbit" aria-hidden="true"><Image src="/cloud-decorations/two_month_cloud.png" alt="" width={42} height={42} className="hero-orbit-cloud" /><i>✦</i><b>✧</b></div>
-        <div className="home-facts" aria-label="Upmandex facts">
-          <span className="home-fact"><strong>{totalUpmans}</strong><small>Upmans</small></span>
-          <span className="home-fact"><strong>{totalCreators}</strong><small>creators</small></span>
-          <span className="home-fact"><strong>{totalFirstOwners}</strong><small>first explorers</small></span>
-        </div>
-      </section>
-
-      <section className="home-destinations" aria-labelledby="destinations-title">
-        <div className="section-heading">
-          <p>Choose a cloud</p>
-          <h2 id="destinations-title">Where would you like to wander?</h2>
-        </div>
-        <div className="destination-grid">
-          <Link href="/upmans" className="destination-card destination-card-sky"><Image src="/cloud-decorations/three_months_cloud.png" alt="" aria-hidden="true" width={48} height={48} className="destination-cloud destination-cloud-sky" /><span className="destination-icon">◌</span><div><p>01 · The Dex</p><h3>UPMANDEX</h3><span>A world of curious faces to discover</span></div><b aria-hidden="true">↗</b></Link>
-          <Link href="/my-collection" className="destination-card destination-card-lavender"><Image src="/cloud-decorations/base_cloud.png" alt="" aria-hidden="true" width={48} height={48} className="destination-cloud destination-cloud-collection" /><span className="destination-icon">✦</span><div><p>02 · Yours</p><h3>MY COLLECTION</h3><span>Your discoveries, one little cloud at a time</span></div><b aria-hidden="true">↗</b></Link>
-          <Link href="/art" className="destination-card destination-card-coral"><Image src="/cloud-decorations/tier_2_flair.png" alt="" aria-hidden="true" width={48} height={48} className="destination-cloud destination-cloud-art" /><span className="destination-icon">✎</span><div><p>03 · Made with care</p><h3>ART</h3><span>From a spark of an idea to a world of art</span></div><b aria-hidden="true">↗</b></Link>
-          <Link href="/community" className="destination-card destination-card-gold"><Image src="/cloud-decorations/two_month_cloud.png" alt="" aria-hidden="true" width={48} height={48} className="destination-cloud destination-cloud-explore" /><span className="destination-icon">☼</span><div><p>04 · Beyond the Dex</p><h3>EXPLORE</h3><span>Creators, friends and community</span></div><b aria-hidden="true">↗</b></Link>
-        </div>
-      </section>
-
-      {latestUpmans.length > 0 && (
-        <section className="home-featured" aria-labelledby="featured-title">
-          <div className="section-heading section-heading-inline">
-            <div><p>Fresh from the clouds</p><h2 id="featured-title">New in the Upmandex</h2></div>
-            <Link href="/upmans" className="secondary-button">See the full Dex <span aria-hidden="true">→</span></Link>
-          </div>
-          <div className="home-upman-grid">
-            {latestUpmans.map((upman) => <HomeFeaturedUpmanCard key={upman.slug} {...upman} />)}
-          </div>
-        </section>
-      )}
-    </main>
-  );
+    readPublicHomepage(),
+    getActiveTwitchStream(),
+  ]);
+  const record = configuration.find(row=>row.scope==="homepage");
+  const editorial = parseAdminRecord("homepage",record?.data);
+  const settings = parseAdminRecord("settings",configuration.find(row=>row.scope==="settings")?.data);
+  const live = stream.status === "active";
+  return <div className="v30-reference v30-home-shell" data-screen="home"><main><div className="sky-journey home-v6">
+    <header className="home-emblem"><div className="anniversary-title">
+      <i className="sky-cloud sky-cloud-one" aria-hidden="true"/><i className="sky-cloud sky-cloud-two" aria-hidden="true"/><i className="sky-cloud sky-cloud-three" aria-hidden="true"/>
+      <span className="sky-sparkle sky-sparkle-one" aria-hidden="true">✦</span>
+      <div className="hero-copy"><h1 id="home-title" className="hero-wordmark">{settings?String(settings.siteTitle):"UPMANDEX"}</h1></div>
+      <div className="hero-orbit" aria-hidden="true"><Image src="/v30/two_month_cloud.png" className="hero-orbit-cloud" alt="" width={42} height={42}/><i>✧</i><b>✦</b></div>
+    </div><p className="sky-plaque">What’s new in the sky?</p></header>
+    <section className="stream-scene home-stream-v6" data-stream={live?"live":"offline"}>
+      <div className="stream-scene-copy"><span className={`pill status ${live?"live":""}`}>{live?"Live now":stream.status==="offline"?"Offline":"Status unavailable"}</span><h2>See you in the clouds</h2>
+        <p>{live?"Upreal is live. Come hang out with us!":"Follow Upreal on Twitch to catch the next stream."}</p>
+        <a className="button ann-action anniversary-action" href="https://www.twitch.tv/upreal_">▣ Watch on Twitch</a>
+      </div><Image className="home-twitch-logo" src="/v30/upreal-logo.png" alt="Upreal" width={220} height={220}/><Image className="sky-art stream-cloud" src="/v30/cloud4.png" alt="" width={320} height={180}/>
+    </section>
+    {editorial?.visible&&<section className="letter-section"><article className="upreal-letter"><div className="letter-meta"><span>From Upreal</span>{record&&<time dateTime={new Date(record.updatedAt).toISOString()}>{new Date(record.updatedAt).toLocaleDateString("en-GB",{dateStyle:"long",timeZone:"Europe/Paris"})}</time>}</div><h2>{String(editorial.title)}</h2><div className="letter-prose"><EditorialText body={String(editorial.body)}/></div></article></section>}
+    {announcements.map(({key,data})=><section key={key} className="letter-section"><article className="upreal-letter"><h2>{data.title}</h2><div className="letter-prose"><EditorialText body={data.body}/></div></article></section>)}
+    {settings?.supportMessage&&<section className="letter-section"><article className="upreal-letter"><h2>Support</h2><div className="letter-prose"><EditorialText body={String(settings.supportMessage)}/></div></article></section>}
+    <section className="sky-section today-new dex-catalogue"><div className="head"><h2>New in the UPMANDEX</h2><Link className="button ann-action anniversary-action" href="/upmans">Full Dex</Link></div>
+      <div className="dex-gallery">{latest.map(u=><Link href={`/upmans/${u.slug}`} className={`entry tier-${u.rarity.toLowerCase()}`} data-owned="guest" key={u.slug}><span className="artwork"><Image src={u.image} alt="" width={260} height={220}/></span><span className="info"><span className="rarity">{u.rarity}</span><strong className="dex-name">{u.name}</strong><span className="creator">Created by <strong>{u.creator}</strong></span></span></Link>)}</div>
+    </section>
+    <footer className="homepage-footer"><section className="footer-upreal"><Image className="footer-brand" src="/v30/upreal-logo.png" alt="" width={76} height={76}/><div><h2>upreal_</h2><p>I stream Gartic Phone, make things with the community, and look after this little corner of Cloud World.</p></div>{!live&&<Image className="footer-sleep" src="/upmans/sleepupman.png" alt="" width={90} height={90}/>}</section>
+      <nav aria-label="Find me"><h2>Find me</h2><a href="https://www.twitch.tv/upreal_">Twitch</a><Link href="/discord">Discord</Link><a href="https://garticverse.com/s/upreal_">Garticverse</a></nav>
+      <nav aria-label="My World"><h2>My World</h2><Link href="/art">Art</Link><Link href="/projects">Projects</Link><Link href="/guides/worlds">Other Websites</Link></nav>
+    </footer>
+  </div></main></div>;
 }
+

@@ -1,7 +1,9 @@
+import {recordIntegrationError} from "@/lib/database-health";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { isPrivateSiteEnabled, isPrivateSiteMember } from "@/lib/private-site-access";
 import type { PublicationState } from "./site-publication-policy";
+import { cache } from "react";
 
 export async function readPublication(): Promise<(PublicationState & { available: boolean })> {
   try {
@@ -12,17 +14,25 @@ export async function readPublication(): Promise<(PublicationState & { available
       return { ...row, available: true };
     }
   } catch {
+    recordIntegrationError("publication");
     // Missing migration, unavailable database, or malformed state must never open the site.
   }
   return { status: "PRIVATE", version: 0, available: false };
 }
 
-export async function isSitePrivate() {
+// Only React's request-local cache: never retain PUBLIC across requests or
+// instances, and never suppress a database outage with an old PUBLIC value.
+const readPublicationForRender=cache(readPublication);
+
+export async function isSitePrivate(onUnavailable?: () => void) {
   if (process.env.UPMANDEX_MEW_RUNTIME_ENABLED === "1") return true;
   // This branch must never become public because final deployment variables were omitted.
   if (process.env.VERCEL === "1" && (process.env.UPMANDEX_ENV !== "anniversary" || process.env.UPMANDEX_PRIVATE_ACCESS !== "1")) return true;
   // Retain the existing opt-in on installations which do not use Anniversary release control.
-  return isPrivateSiteEnabled() && (await readPublication()).status !== "PUBLIC";
+  if (!isPrivateSiteEnabled()) return false;
+  const publication = await readPublicationForRender();
+  if (!publication.available) onUnavailable?.();
+  return publication.status !== "PUBLIC";
 }
 
 export function publicationReadiness(available: boolean) {

@@ -31,7 +31,7 @@ const cosmeticSlots: Array<[CosmeticSlot, CosmeticLoadoutKey]> = [
 ];
 
 /** The single authoritative write path for an owner's achievement cosmetic loadout. */
-export async function updatePersonCosmeticLoadout(personId: string, userId: string, loadout: PersonCosmeticLoadout) {
+export async function updatePersonCosmeticLoadout(personId: string, userId: string, loadout: PersonCosmeticLoadout, clearQuest?: "questBackground" | "questGlow" | "questTitle") {
   const person = await prisma.person.findUnique({
     where: { id: personId },
     select: { userId: true },
@@ -47,7 +47,7 @@ export async function updatePersonCosmeticLoadout(personId: string, userId: stri
   for (const key of loadout.featuredAchievementKeys) selectedKeys.add(key);
 
   for (const key of selectedKeys) {
-    if (!getAchievementDefinition(key)) {
+    if (!getAchievementDefinition(key) && !getAchievementCosmetic(key, "title")) {
       throw new PersonCustomizationError(400, "Choose only known achievements");
     }
   }
@@ -97,7 +97,7 @@ export async function updatePersonCosmeticLoadout(personId: string, userId: stri
     throw new PersonCustomizationError(400, "Choose only unlocked achievements");
   }
 
-  return prisma.person.update({
+  const update = {
     where: { id: personId },
     data: loadout,
     select: {
@@ -109,5 +109,12 @@ export async function updatePersonCosmeticLoadout(personId: string, userId: stri
       equippedCustomBannerId: true,
       featuredAchievementKeys: true,
     },
+  } as const;
+  if (!clearQuest) return prisma.person.update(update);
+  return prisma.$transaction(async tx => {
+    const person = await tx.person.update(update);
+    await tx.personAppearance.updateMany({where:{personId},data:{[clearQuest]:null}});
+    return person;
   });
 }
+

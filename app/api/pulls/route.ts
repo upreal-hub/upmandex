@@ -1,3 +1,4 @@
+import {recordIntegrationError} from "@/lib/database-health";
 import { NextResponse } from "next/server";
 
 import { resolvePull } from "@/lib/pulls";
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
         );
     }
   } catch {
+    recordIntegrationError("pulls");
     return NextResponse.json(
       { success: false, error: "Unable to resolve pull" },
       { status: 500 }

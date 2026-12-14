@@ -26,16 +26,33 @@ test('actual signIn callback accepts the allowed linked owner and refuses outsid
     const { authConfig } = await import('../auth');
     const { prisma } = await import('./prisma');
     const originalQuery = prisma.$queryRaw, originalTransaction = prisma.$transaction;
+    const originalFindUser = prisma.user.findUnique;
     let transactions = 0, fetches = 0;
     let throwDatabase = false;
+    let remainingFailures = 0;
+    let profileId: string | null = "existing-person";
+    let repairs = 0;
     const logs: string[] = [];
     context.mock.method(console, 'warn', (...parts: unknown[]) => { logs.push(parts.join(' ')); });
     prisma.$queryRaw = (async () => [{ status: 'PRIVATE', version: 0 }]) as typeof prisma.$queryRaw;
+    const findUser = async () => ({ id: 'owner-internal', displayName: 'Owner', role: 'ADMIN', twitchUserId: '111', twitchLogin: 'owner_fixture',
+      person: profileId ? { id: profileId } : null });
+    prisma.user.findUnique = (async () => {
+      if (throwDatabase) throw Object.assign(new Error('fixture-private-detail-never-log'), { code: 'P1001' });
+      return findUser();
+    }) as unknown as typeof prisma.user.findUnique;
     prisma.$transaction = (async (action: (tx: unknown) => unknown) => {
       transactions++;
       if (throwDatabase) throw Object.assign(new Error('fixture-private-detail-never-log'), { code: 'P2025' });
-      return action({ user: {
-        findUnique: async () => ({ id: 'owner-internal', role: 'ADMIN', twitchUserId: '111', twitchLogin: 'owner_fixture' }),
+      if (remainingFailures > 0) {
+        remainingFailures--;
+        throw Object.assign(new Error('simulated competing insert'), { code: 'P2002' });
+      }
+      return action({ person: {
+        findUnique: async () => profileId ? { id: profileId } : null,
+        createMany: async () => { if (!profileId) { repairs++; profileId = 'recovered-person'; } },
+      }, user: {
+        findUnique: findUser,
         update: async () => ({ id: 'owner-internal', twitchUserId: '111', twitchLogin: 'owner_fixture' }),
         create: () => assert.fail('Existing owner must never be recreated'),
       } });
@@ -55,13 +72,45 @@ test('actual signIn callback accepts the allowed linked owner and refuses outsid
       assert.equal(await authConfig.callbacks.signIn(input('111')), false);
       assert.ok(logs.some(line => line.includes('private-not-allowed') && line.includes('"ownerIdMatches":true')));
       process.env.UPMANDEX_PRIVATE_TWITCH_IDS = '111';
+      remainingFailures = 1;
+      assert.deepEqual(await Promise.all([authConfig.callbacks.signIn(input('111')), authConfig.callbacks.signIn(input('111'))]), [true, true]);
+      assert.equal(transactions, 4);
+      profileId = null;
+      const oldToken = { twitchUserId: '111', isAdmin: true };
+      const getSession = (token: NonNullable<Awaited<ReturnType<typeof authConfig.callbacks.jwt>>>) =>
+        authConfig.callbacks.session({ session: { user: {}, expires: 'fixture' }, token } as unknown as Parameters<typeof authConfig.callbacks.session>[0]);
+      const repaired = await authConfig.callbacks.jwt({ token: oldToken, user: {} });
+      assert.equal(repaired?.personId, 'recovered-person');
+      assert.equal(repairs, 1);
+      assert.equal(getSession(repaired!).user.personId, 'recovered-person');
+
       throwDatabase = true;
-      await assert.rejects(authConfig.callbacks.signIn(input('111')));
+      assert.equal(await authConfig.callbacks.signIn(input('111')), '/profile?link=unavailable');
       assert.ok(logs.some(line => line.includes('database-identity-resolution') && line.includes('P2025')));
+      const pending = await authConfig.callbacks.jwt({ token: repaired!, user: {} });
+      const limited = getSession(pending!);
+      assert.equal(limited.user, undefined);
+      assert.equal(Reflect.get(limited, 'profileLinkIssue'), 'unavailable');
+      await assert.rejects(authConfig.callbacks.jwt({ token: {}, user: {}, account: input('111').account }));
+      throwDatabase = false;
+      assert.equal((await authConfig.callbacks.jwt({ token: pending!, user: {} }))?.personId, 'recovered-person');
+      profileId = 'different-person';
+      const conflicted = await authConfig.callbacks.jwt({ token: pending!, user: {} });
+      assert.equal(conflicted?.personId, 'recovered-person');
+      assert.equal(getSession(conflicted!).user, undefined);
+      assert.equal(Reflect.get(getSession(conflicted!), 'profileLinkIssue'), 'conflict');
+      profileId = null;
+      await authConfig.callbacks.jwt({ token: conflicted!, user: {} });
+      assert.equal(repairs, 1, 'a pinned session must not create a replacement profile');
+      profileId = 'recovered-person';
+      prisma.$queryRaw = (async () => { throw new Error('fixture-private-detail-never-log'); }) as typeof prisma.$queryRaw;
+      assert.equal(await authConfig.callbacks.signIn(input('111')), '/profile?link=unavailable');
+      assert.equal(getSession((await authConfig.callbacks.jwt({ token: conflicted!, user: {} }))!).user, undefined);
+      assert.ok(logs.some(line => line.includes('publication-unavailable')));
       for (const secret of ['fixture-token-never-log', 'fixture-private-detail-never-log', 'owner-internal', 'owner_fixture', '"111"', '"222"']) {
         assert.equal(logs.some(line => line.includes(secret)), false);
       }
-    } finally { prisma.$queryRaw = originalQuery; prisma.$transaction = originalTransaction; }
+    } finally { prisma.$queryRaw = originalQuery; prisma.$transaction = originalTransaction; prisma.user.findUnique = originalFindUser; }
   } finally {
     hook.deregister();
     for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }

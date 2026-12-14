@@ -26,7 +26,7 @@ export function useOwnerCustomizeMode() {
 
 export function OwnerCustomizeControls({ personId }: { personId: string }) {
   const { isCustomizeMode, setCustomizeMode } = useOwnerCustomizeMode();
-  return <nav className={styles.profileTabs} aria-label="My Profile"><button type="button" aria-pressed={!isCustomizeMode} onClick={() => setCustomizeMode(false)}>☁ My Profile</button><button type="button" aria-pressed={isCustomizeMode} onClick={() => setCustomizeMode(true)}>✧ Customization</button><Link href={`/people/${encodeURIComponent(personId)}/art`}>✎ My Workshop</Link></nav>;
+  return <nav className={styles.profileTabs} aria-label="My Profile"><button type="button" aria-pressed={!isCustomizeMode} onClick={() => setCustomizeMode(false)}>☁ My Profile</button><Link href={`/people/${encodeURIComponent(personId)}?customize=1`}>✧ Customize Profile</Link><Link href={`/people/${encodeURIComponent(personId)}/art`}>✎ My Workshop</Link></nav>;
 }
 
 export function CustomizeModeOnly({ children }: { children: ReactNode }) {

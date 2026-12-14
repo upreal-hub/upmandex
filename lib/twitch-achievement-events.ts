@@ -2,6 +2,8 @@ import "server-only";
 
 import { Prisma, TwitchAchievementEventKind } from "@/app/generated/prisma/client";
 import { safelySyncPersonAchievements } from "@/lib/achievements";
+import { configuredCapsuleRules } from "@/lib/pull-capsule-rules";
+import { capsuleKey, changeCapsules } from "@/lib/pull-capsules";
 import { prisma } from "@/lib/prisma";
 import { getActiveTwitchStream } from "@/lib/twitch-live-stream";
 import { normalizeTwitchLogin } from "@/lib/validation";
@@ -27,11 +29,21 @@ export async function recordTwitchAchievementEvent(input: TwitchAchievementEvent
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.findFirst({ where: { OR: [{ twitchUserId: input.twitchUserId }, { twitchLogin }] }, select: { id: true, twitchUserId: true, twitchLogin: true, displayName: true, person: { select: { id: true } } } });
+      const user = await tx.user.findFirst({ where: input.kind === "FIRST" ? { twitchUserId: input.twitchUserId } : { OR: [{ twitchUserId: input.twitchUserId }, { twitchLogin }] }, select: { id: true, twitchUserId: true, twitchLogin: true, displayName: true, person: { select: { id: true } } } });
       if (!user || user.twitchUserId !== input.twitchUserId || !user.person) return { status: "unlinked" as const };
       const existing = await tx.twitchAchievementEvent.findUnique({ where: { redemptionId: input.redemptionId }, select: { id: true } });
       if (existing) return { status: "idempotent" as const, personId: user.person.id };
       await tx.twitchAchievementEvent.create({ data: { kind: input.kind, redemptionId: input.redemptionId, sessionId: resolvedSessionId, userId: user.id, twitchUserId: input.twitchUserId, twitchLogin: user.twitchLogin, displayName: input.displayName.trim() } });
+      if (input.kind === "FIRST") {
+        const rules = await configuredCapsuleRules(tx);
+        if (rules.firstEnabled) {
+          const status = await changeCapsules(tx, {
+            key: capsuleKey("first", input.redemptionId), personId: user.person.id, amount: rules.firstAmount,
+            source: "first", eventId: input.redemptionId, reason: "First! reward received",
+          });
+          if (status !== "recorded") throw new Error("First capsule transaction failed");
+        }
+      }
       const checkInCount = input.kind === "CHECK_IN"
         ? await tx.twitchAchievementEvent.count({ where: { userId: user.id, kind: "CHECK_IN" } })
         : undefined;

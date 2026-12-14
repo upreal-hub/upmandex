@@ -1,70 +1,31 @@
 "use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import {usePathname,useSearchParams} from "next/navigation";
+import {useState} from "react";
 
-type NavigationItem = {
-  href?: string;
-  icon: string;
-  label: string;
-  comingSoon?: boolean;
-};
-
-const navigationGroups: { label: string; items: NavigationItem[] }[] = [
-  { label: "Overview", items: [{ href: "/admin", icon: "☁️", label: "Studio overview" }] },
-  { label: "Upmans", items: [{ href: "/admin/upmans", icon: "📦", label: "Upman library" }, { href: "/admin/upmans/new", icon: "✦", label: "Add an Upman" }, { href: "/admin/upman-submissions", icon: "☁️", label: "Submissions" }, { href: "/admin/upmans/relationships", icon: "🔗", label: "Relationships" }] },
-  { label: "People & Twitch", items: [{ href: "/admin/people", icon: "🧑‍🎨", label: "People" }, { href: "/admin/viewers", icon: "👥", label: "Viewers" }] },
-  { label: "Configuration", items: [{ href: "/admin/profile-cosmetics", icon: "🎨", label: "Profile cosmetics" }, { href: "/admin/activity", icon: "✨", label: "Activity" }] },
-];
-
-export default function AdminNavigation() {
-  const pathname = usePathname();
-
-  return (
-    <nav aria-label="Admin navigation">
-      <div className="flex gap-4 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
-        {navigationGroups.map((group) => <div key={group.label} className="flex min-w-max gap-2 lg:flex-col">
-          <p className="hidden px-3 pt-2 text-[10px] font-black uppercase tracking-[0.18em] text-sky-500 lg:block">{group.label}</p>
-          {group.items.map((item) => {
-          const isActive =
-            item.href === pathname ||
-            (item.href !== "/admin" && !group.items.some(({ href }) => href === pathname) && pathname.startsWith(`${item.href}/`));
-          const className = `
-            flex min-w-max items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold transition
-            ${
-              isActive
-                ? "bg-sky-500 text-white shadow-md shadow-sky-200"
-                : "text-sky-950 hover:bg-sky-100"
-            }
-            ${item.comingSoon ? "cursor-not-allowed opacity-55" : ""}
-          `;
-
-          if (item.comingSoon) {
-            return (
-              <div key={item.label} className={className} aria-disabled="true">
-                <span aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
-                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-sky-700">
-                  Coming Soon
-                </span>
-              </div>
-            );
-          }
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href!}
-              className={className}
-              aria-current={isActive ? "page" : undefined}
-            >
-              <span aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
-            </Link>
-          );
-          })}
-        </div>)}
-      </div>
-    </nav>
-  );
+const groups=[
+ ["Overview",[["Dashboard","/admin"],["System Health","/admin/workspace?section=health"],["Activity Logs","/admin/workspace?section=logs"]]],
+ ["Content",[["Upmans","/admin/upmans"],["Submissions","/admin/upman-submissions"],["Garticdle","/garticdle/admin"],["Cosmetics","/admin/profile-cosmetics"],["Homepage","/admin/workspace?section=homepage"]]],
+ ["Community",[["Members","/admin/people"],["Discord","/admin/workspace?section=discord"],["Announcements","/admin/workspace?section=announcements"],["Events","/admin/workspace?section=events"]]],
+ ["Rewards",[["Pull Capsules","/admin/workspace?section=capsules"],["Cloud Breach","/admin/workspace?section=breach"],["Quest Journal","/admin/workspace?section=quests"]]],
+ ["Configuration",[["Stream","/admin/twitch-commands"],["Settings","/admin/workspace?section=settings"]]],
+] as const;
+export default function AdminNavigation({query=""}:{query?:string}) {
+ const pathname=usePathname(),params=useSearchParams();
+ const section=params.get("section")??"dashboard";
+ return <nav aria-label="Administration sections">{groups.map(([label,items])=>{
+ const rows=items.filter(([name])=>name.toLowerCase().includes(query.toLowerCase()));
+ if(!rows.length)return null;
+ return <section key={label}><h2>{label}</h2>{rows.map(([name,href])=>{
+  const [path,search]=href.split("?");const active=pathname===path&&(!search||search==="section="+section);
+  return <Link className="admin-nav-link" key={name} href={href} aria-current={active?"page":undefined}>{name}</Link>;
+ })}</section>;
+ })}</nav>;
+}
+export function AdminFrame({children,twitchLogin}:{children:React.ReactNode;twitchLogin:string}) {
+ const [query,setQuery]=useState("");
+ return <div className="v30-reference v30-admin-shell"><div className="admin-shell">
+  <aside className="admin-sidebar"><strong>Cloud World Admin</strong><AdminNavigation query={query}/><details className="admin-legacy"><summary>More tools</summary><Link href="/admin/upmans/new">Add an Upman</Link><Link href="/admin/upmans/relationships">Relationships</Link><Link href="/admin/viewers">Viewers</Link><Link href="/admin/activity">Activity</Link><Link href="/admin/gartic-feud">Gartic Feud</Link></details></aside>
+  <div className="admin-workspace"><header className="admin-top"><label>Search administration<input type="search" placeholder="Find a section" value={query} onChange={e=>setQuery(e.target.value)}/></label><small>Administrator · {twitchLogin}</small><Link href="/">Back to UPMANDEX</Link></header><div>{children}</div></div>
+ </div></div>;
 }

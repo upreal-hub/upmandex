@@ -119,6 +119,148 @@ function selectWeightedRarity(
   return null;
 }
 
+export async function persistWeightedPull(
+  tx: Prisma.TransactionClient,
+  input: ResolvePullInput,
+  user: { id: string; twitchLogin: string },
+  origin: "STREAMERBOT" | "SYSTEM",
+  pickRandomInt = randomInt,
+): Promise<Extract<ResolvePullResult, { status: "resolved" | "no-pullable-upman" }>> {
+  const activeRules = await tx.pullRarityRule.findMany({
+    where: { enabled: true, weight: { gt: 0 }, rarity: { in: [...PULL_RARITIES] } },
+    select: { rarity: true, weight: true },
+    orderBy: { rarity: "asc" },
+  });
+
+  if (activeRules.length === 0) {
+    return { status: "no-pullable-upman" as const };
+  }
+
+  const candidates = await tx.upman.findMany({
+    where: {
+      ...classicCollectionUpmanWhere,
+      rarity: { in: activeRules.map((rule) => rule.rarity) },
+    },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      rarity: true,
+      image: true,
+      creator: true,
+      dexVisibility: true,
+    },
+    orderBy: { slug: "asc" },
+  });
+
+  const availableRarities = new Set(candidates.map((upman) => upman.rarity));
+  const eligibleRules = activeRules.filter((rule) => availableRarities.has(rule.rarity));
+  const selectedRarity = selectWeightedRarity(eligibleRules, pickRandomInt);
+
+  if (!selectedRarity) {
+    return { status: "no-pullable-upman" as const };
+  }
+
+  const rarityCandidates = candidates.filter((upman) => upman.rarity === selectedRarity);
+  const upman = rarityCandidates[pickRandomInt(rarityCandidates.length)] as PullUpman;
+
+  const inventory = await tx.inventory.findUnique({
+    where: {
+      userId_upmanId: {
+        userId: user.id,
+        upmanId: upman.id,
+      },
+    },
+    select: { id: true },
+  });
+
+  const result = inventory ? "DUPLICATE" : "NEW";
+
+  if (!inventory) {
+    await tx.inventory.create({
+      data: { userId: user.id, upmanId: upman.id },
+    });
+
+    await tx.upman.update({
+      where: { id: upman.id },
+      data: { ownersCount: { increment: 1 } },
+    });
+
+    await tx.upman.updateMany({
+      where: { id: upman.id, firstOwner: null },
+      data: { firstOwner: user.twitchLogin },
+    });
+  }
+
+  await tx.pullEvent.create({
+    data: {
+      requestId: input.requestId,
+      result,
+      origin,
+      userId: user.id,
+      twitchUserId: input.viewer.twitchUserId,
+      twitchLogin: user.twitchLogin,
+      displayName: input.viewer.displayName,
+      upmanId: upman.id,
+      upmanSlug: upman.slug,
+      upmanName: upman.name,
+      upmanRarity: upman.rarity,
+      upmanImage: upman.image,
+      upmanCreator: upman.creator,
+    },
+  });
+
+  await tx.activityLog.create({
+    data: createActivityLogData({
+      action: "PULL_RESOLVED",
+      context: { origin },
+      target: {
+        id: user.id,
+        twitchLogin: user.twitchLogin,
+      },
+      upman,
+      metadata: {
+        requestId: input.requestId,
+        result: result === "NEW" ? "new" : "duplicate",
+        twitchUserId: input.viewer.twitchUserId,
+      },
+    }),
+  });
+
+  if (result === "NEW") {
+    await tx.activityLog.create({
+      data: createActivityLogData({
+        action: "UPMAN_GRANTED",
+        context: { origin },
+        target: {
+          id: user.id,
+          twitchLogin: user.twitchLogin,
+        },
+        upman,
+      }),
+    });
+  }
+
+  return {
+    status: "resolved" as const,
+    idempotent: false,
+    result: result === "NEW" ? "new" : "duplicate",
+    viewer: {
+      twitchUserId: input.viewer.twitchUserId,
+      twitchLogin: user.twitchLogin,
+      displayName: input.viewer.displayName,
+    },
+    upman: {
+      slug: upman.slug,
+      name: upman.name,
+      rarity: upman.rarity,
+      image: upman.image,
+      creator: upman.creator,
+      publiclyDisplayable: upman.dexVisibility === "PUBLIC",
+    },
+  };
+}
+
 export async function resolvePull(
   input: ResolvePullInput,
   options: PullOptions = {}
@@ -157,139 +299,7 @@ export async function resolvePull(
             return viewerResult;
           }
 
-          const activeRules = await tx.pullRarityRule.findMany({
-            where: { enabled: true, weight: { gt: 0 }, rarity: { in: [...PULL_RARITIES] } },
-            select: { rarity: true, weight: true },
-            orderBy: { rarity: "asc" },
-          });
-
-          if (activeRules.length === 0) {
-            return { status: "no-pullable-upman" as const };
-          }
-
-          const candidates = await tx.upman.findMany({
-            where: {
-              ...classicCollectionUpmanWhere,
-              rarity: { in: activeRules.map((rule) => rule.rarity) },
-            },
-            select: {
-              id: true,
-              slug: true,
-              name: true,
-              rarity: true,
-              image: true,
-              creator: true,
-              dexVisibility: true,
-            },
-            orderBy: { slug: "asc" },
-          });
-
-          const availableRarities = new Set(candidates.map((upman) => upman.rarity));
-          const eligibleRules = activeRules.filter((rule) => availableRarities.has(rule.rarity));
-          const selectedRarity = selectWeightedRarity(eligibleRules, pickRandomInt);
-
-          if (!selectedRarity) {
-            return { status: "no-pullable-upman" as const };
-          }
-
-          const rarityCandidates = candidates.filter((upman) => upman.rarity === selectedRarity);
-          const upman = rarityCandidates[pickRandomInt(rarityCandidates.length)] as PullUpman;
-
-          const inventory = await tx.inventory.findUnique({
-            where: {
-              userId_upmanId: {
-                userId: viewerResult.user.id,
-                upmanId: upman.id,
-              },
-            },
-            select: { id: true },
-          });
-
-          const result = inventory ? "DUPLICATE" : "NEW";
-
-          if (!inventory) {
-            await tx.inventory.create({
-              data: { userId: viewerResult.user.id, upmanId: upman.id },
-            });
-
-            await tx.upman.update({
-              where: { id: upman.id },
-              data: { ownersCount: { increment: 1 } },
-            });
-
-            await tx.upman.updateMany({
-              where: { id: upman.id, firstOwner: null },
-              data: { firstOwner: viewerResult.user.twitchLogin },
-            });
-          }
-
-          await tx.pullEvent.create({
-            data: {
-              requestId: input.requestId,
-              result,
-              origin: "STREAMERBOT",
-              userId: viewerResult.user.id,
-              twitchUserId: input.viewer.twitchUserId,
-              twitchLogin: viewerResult.user.twitchLogin,
-              displayName: input.viewer.displayName,
-              upmanId: upman.id,
-              upmanSlug: upman.slug,
-              upmanName: upman.name,
-              upmanRarity: upman.rarity,
-              upmanImage: upman.image,
-              upmanCreator: upman.creator,
-            },
-          });
-
-          await tx.activityLog.create({
-            data: createActivityLogData({
-              action: "PULL_RESOLVED",
-              context: { origin: "STREAMERBOT" },
-              target: {
-                id: viewerResult.user.id,
-                twitchLogin: viewerResult.user.twitchLogin,
-              },
-              upman,
-              metadata: {
-                requestId: input.requestId,
-                result: result === "NEW" ? "new" : "duplicate",
-                twitchUserId: input.viewer.twitchUserId,
-              },
-            }),
-          });
-
-          if (result === "NEW") {
-            await tx.activityLog.create({
-              data: createActivityLogData({
-                action: "UPMAN_GRANTED",
-                context: { origin: "STREAMERBOT" },
-                target: {
-                  id: viewerResult.user.id,
-                  twitchLogin: viewerResult.user.twitchLogin,
-                },
-                upman,
-              }),
-            });
-          }
-
-          return {
-            status: "resolved" as const,
-            idempotent: false,
-            result: result === "NEW" ? "new" : "duplicate",
-            viewer: {
-              twitchUserId: input.viewer.twitchUserId,
-              twitchLogin: viewerResult.user.twitchLogin,
-              displayName: input.viewer.displayName,
-            },
-            upman: {
-              slug: upman.slug,
-              name: upman.name,
-              rarity: upman.rarity,
-              image: upman.image,
-              creator: upman.creator,
-              publiclyDisplayable: upman.dexVisibility === "PUBLIC",
-            },
-          };
+          return persistWeightedPull(tx, input, viewerResult.user, "STREAMERBOT", pickRandomInt);
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
       );

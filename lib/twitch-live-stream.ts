@@ -60,8 +60,10 @@ export async function getActiveTwitchStream(): Promise<ActiveTwitchStream> {
     if (!response.ok) return { status: "unavailable" };
 
     const payload = await response.json().catch(() => null) as { data?: Array<{ id?: unknown }> } | null;
-    const streamId = payload?.data?.[0]?.id;
-    if (typeof streamId !== "string" || !TWITCH_ID.test(streamId)) return { status: "offline" };
+    if (!Array.isArray(payload?.data)) return { status: "unavailable" };
+    if (payload.data.length === 0) return { status: "offline" };
+    const streamId = payload.data[0]?.id;
+    if (typeof streamId !== "string" || !TWITCH_ID.test(streamId)) return { status: "unavailable" };
     return { status: "active", streamId };
   } catch {
     return { status: "unavailable" };

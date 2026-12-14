@@ -52,8 +52,9 @@ function compareUpmans(left: CommunityUpman, right: CommunityUpman, direction: "
 }
 
 export async function CommunityView({ view = "members" }: { view?: "members" | "leaderboards" | "creators" | "highlights" }) {
-  const [upmanRows, users, people] = await Promise.all([
-    prisma.upman.findMany({
+  const showHighlights=view==="highlights"; const showUsers=view==="members"||view==="leaderboards"; const showCreators=view==="creators"||view==="leaderboards";
+  const [upmanRows, users, people, upmanCount, memberCount, collectorCount] = await Promise.all([
+    showHighlights ? prisma.upman.findMany({
       where: publicUpmanWhere,
       orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
       select: {
@@ -65,8 +66,8 @@ export async function CommunityView({ view = "members" }: { view?: "members" | "
         createdAt: true,
         _count: { select: { inventory: true } },
       },
-    }),
-    prisma.user.findMany({
+    }) : [],
+    showUsers ? prisma.user.findMany({
       select: {
         id: true,
         twitchLogin: true,
@@ -86,8 +87,8 @@ export async function CommunityView({ view = "members" }: { view?: "members" | "
           },
         },
       },
-    }),
-    prisma.person.findMany({
+    }) : [],
+    showCreators ? prisma.person.findMany({
       where: { isPublic: true },
       select: {
         id: true,
@@ -95,7 +96,10 @@ export async function CommunityView({ view = "members" }: { view?: "members" | "
         user: { select: { twitchLogin: true, avatar: true } },
         _count: { select: { createdUpmans: { where: publicUpmanWhere } } },
       },
-    }),
+    }) : [],
+    showHighlights ? 0 : prisma.upman.count({where:publicUpmanWhere}),
+    showUsers ? 0 : prisma.user.count(),
+    showHighlights ? prisma.user.count({where:{inventory:{some:publicInventoryWhere}}}) : 0,
   ]);
 
   const upmans: CommunityUpman[] = upmanRows.map((upman) => ({
@@ -144,12 +148,12 @@ export async function CommunityView({ view = "members" }: { view?: "members" | "
       || first.id.localeCompare(second.id),
     );
 
-  const totalUpmans = upmans.length;
-  const communityMembers = members.length;
+  const totalUpmans = showHighlights ? upmans.length : upmanCount;
+  const communityMembers = showUsers ? members.length : memberCount;
   const activeCollectors = members.filter((member) => member.collectedCount > 0);
   const communityPossessions = upmans.reduce((sum, upman) => sum + upman.ownerCount, 0);
   const discoveredUpmans = upmans.filter((upman) => upman.ownerCount > 0);
-  const globalProgress = percentage(communityPossessions, activeCollectors.length * totalUpmans);
+  const globalProgress = percentage(communityPossessions, collectorCount * totalUpmans);
   const topCollectors = activeCollectors;
   const topCreators = creators;
   const mostOwned = discoveredUpmans.length > 0
@@ -204,7 +208,7 @@ export async function CommunityView({ view = "members" }: { view?: "members" | "
 
         <dl className={styles.overviewStats}>
           <OverviewStat label="Community Members" value={communityMembers} />
-          <OverviewStat label="Active Collectors" value={activeCollectors.length} />
+          <OverviewStat label="Active Collectors" value={collectorCount} />
           <OverviewStat label="Upmans Discovered" value={`${discoveredUpmans.length} / ${totalUpmans}`} />
           <OverviewStat label="Community Possessions" value={communityPossessions} />
         </dl>
@@ -213,7 +217,7 @@ export async function CommunityView({ view = "members" }: { view?: "members" | "
           <div className={styles.progressCopy}>
             <span>ACTIVE COLLECTOR PROGRESS</span>
             <strong>{formatPercentage(globalProgress)}</strong>
-            <p>{communityPossessions} public possessions across {activeCollectors.length} active collector{activeCollectors.length === 1 ? "" : "s"} and {totalUpmans} public Upman{totalUpmans === 1 ? "" : "s"}.</p>
+            <p>{communityPossessions} public possessions across {collectorCount} active collector{collectorCount === 1 ? "" : "s"} and {totalUpmans} public Upman{totalUpmans === 1 ? "" : "s"}.</p>
           </div>
           <div className={styles.progressTrack} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(globalProgress.toFixed(1))} aria-label={`Active collector progress: ${formatPercentage(globalProgress)}`}><span style={{ width: `${Math.min(globalProgress, 100)}%` }} /></div>
         </section>

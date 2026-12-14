@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (!form) return reply({ error: "Invalid form." }, 400);
   if (String(form.get("id") ?? "") || form.has("intent")) return reply({ error: "This form only creates OCs." }, 400);
   let parsed;
-  try { parsed = await readOCForm(form, local, true); }
+  try { parsed = await readOCForm(form, true, true); }
   catch (error) { return reply({ error: (error as Error).message }, 400); }
   if (!parsed.picture) return reply({ error: "A portrait is required." }, 400);
   if (form.get("pictureRights") !== "confirmed") {

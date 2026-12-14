@@ -10,6 +10,10 @@ import { isPrivateSiteMember } from "@/lib/private-site-access";
 import { isSitePrivate } from "@/lib/site-publication";
 import AnniversaryWaiting from "@/components/AnniversaryWaiting";
 import "./globals.css";
+import "./v30.css";
+import "./v30-reference.css";
+import "./v30-screens.css";
+import { breachBadgeStatus } from "@/lib/cloud-breach";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -52,7 +56,7 @@ export default async function RootLayout({
         <AuthProvider>
           <SiteThemeProvider>
             <div className="site-frame">
-              <Navbar />
+              <Navbar breach={await breachBadgeStatus()} />
               <SkyAtmosphere />
               <div id="main-content" tabIndex={-1}>{children}</div>
             </div>
@@ -63,3 +67,6 @@ export default async function RootLayout({
     </html>
   );
 }
+
+
+

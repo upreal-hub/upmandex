@@ -6,6 +6,7 @@ import { leaderboard, readRun } from "@/lib/garticdle-dailies";
 import { fieldKeys, type Field } from "@/lib/garticdle-fields";
 import { normalize } from "@/lib/garticdle-search";
 import { listOCs, removeOC, saveOC } from "@/lib/garticdle-store";
+import { saveOwnedPicture } from "@/lib/garticdle-picture-review";
 import { readOCForm } from "@/lib/garticdle-submission";
 
 const respond = (value:object,status=200) => NextResponse.json(value,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -75,6 +76,10 @@ export async function POST(request:NextRequest) {
   if (!own) return respond({error:"OC not found."},404);
   if (!own.hasPortrait && !parsed.picture) return respond({error:"A portrait is required."},400);
   try {
+    if(parsed.picture){
+      const status=await saveOwnedPicture(id,player.id,parsed.input,parsed.picture);
+      return status ? respond({ok:true,status}) : respond({error:"OC not found."},404);
+    }
     return await saveOC(id,parsed.input,parsed.picture,player.id) ? respond({ok:true}) : respond({error:"OC not found."},404);
   } catch(error) {
     if ((error as {meta?:{code?:string}}).meta?.code==="23505") return respond({error:"This OC already exists for that creator."},409);

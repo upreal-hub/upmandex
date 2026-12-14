@@ -1,3 +1,4 @@
+import Artwork from "../workspace/Artwork";
 import { prisma } from "@/lib/prisma";
 import { getActiveEventUpmanConfig } from "@/lib/active-event-upman";
 
@@ -42,5 +43,6 @@ export default async function AdminUpmansPage() {
     getActiveEventUpmanConfig(),
   ]);
 
-  return <UpmanManager upmans={upmans} people={people} eventUpmans={eventUpmans} eventConfig={eventConfig} />;
+  return <><header className="admin-heading"><h1>Upmans</h1></header><UpmanManager upmans={upmans} people={people} eventUpmans={eventUpmans} eventConfig={eventConfig}/><section className="admin-panel"><h2>Artwork editor</h2><Artwork/></section></>;
 }
+

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { catalogueAdmin, localCookie, localKey, localTicket, sameOrigin, sameSecret } from "@/lib/garticdle-access";
+import { getPictureReview, listPictureReviews, resolvePictureReview } from "@/lib/garticdle-picture-review";
 import { readOCForm } from "@/lib/garticdle-submission";
 import { listOCs, removeOC, saveOC } from "@/lib/garticdle-store";
 
@@ -9,7 +10,13 @@ function response(value: object, status = 200) {
 export async function GET(request:NextRequest) {
   const local=!!localKey(request);
   if (!await catalogueAdmin(request)) return response({local,admin:false},403);
-  return response({local,admin:true,entries:await listOCs()});
+  const revision=request.nextUrl.searchParams.get("review");
+  if(revision){
+    const row=await getPictureReview(request.nextUrl.searchParams.get("id")??"",revision);
+    return row?new Response(new Uint8Array(row.picture),{headers:{"Cache-Control":"private, no-store","Content-Type":row.pictureType,"X-Content-Type-Options":"nosniff"}}):response({error:"Review not found."},404);
+  }
+  const [entries,reviews]=await Promise.all([listOCs(),listPictureReviews()]);
+  return response({local,admin:true,entries,reviews});
 }
 export async function POST(request:NextRequest) {
   if (!sameOrigin(request)) return response({error:"Invalid origin."},403);
@@ -28,7 +35,14 @@ export async function POST(request:NextRequest) {
   const str=(name:string)=>String(form.get(name)??"").trim();
   const id=str("id");
   if (id && !/^[A-Za-z0-9_-]{1,24}$/.test(id)) return response({error:"Invalid OC."},400);
-  if (str("intent")==="delete") return await removeOC(id) ? response({ok:true}) : response({error:"OC not found."},404);
+  const intent=str("intent");
+  if(intent==="approve-picture"||intent==="reject-picture"){
+    const revision=str("revision");
+    if(!id||!revision)return response({error:"Review revision required."},400);
+    return await resolvePictureReview(id,revision,intent==="approve-picture")
+      ? response({ok:true}) : response({error:"Review has changed. Refresh and review the current proposal."},409);
+  }
+  if (intent==="delete") return await removeOC(id) ? response({ok:true}) : response({error:"OC not found."},404);
   let parsed;
   try { parsed=await readOCForm(form,str("active")==="true"); }
   catch(error) { return response({error:(error as Error).message},400); }

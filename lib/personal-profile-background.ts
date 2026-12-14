@@ -84,7 +84,10 @@ export async function getPersonalProfileBackground(personId: string) {
 export async function uploadPersonalProfileBackground(personId: string, file: File) {
   const [owner, image] = await Promise.all([getOwner(personId), validateProfileCosmeticImage(file, ProfileCosmeticAssetType.BACKGROUND)]);
   if (!process.env.BLOB_STORE_ID) throw new PersonalProfileBackgroundError(500, "Background storage is not configured");
-  const blob = await put(path(image.extension), file, { access: "public", addRandomSuffix: false, contentType: image.contentType });
+  const blob = await put(path(image.extension), file, { access: "public", addRandomSuffix: false, contentType: image.contentType }).catch(() => {
+    console.error("PERSONAL_BACKGROUND_BLOB_WRITE_FAILED");
+    throw new PersonalProfileBackgroundError(500, "Image storage is unavailable. Try again shortly.");
+  });
   let previousImage: string | null = null;
   try {
     const asset = await prisma.$transaction(async (tx) => {
@@ -109,6 +112,7 @@ export async function uploadPersonalProfileBackground(personId: string, file: Fi
     return { asset, cleanupWarning };
   } catch (error) {
     await deleteBlobSafely(blob.url);
+    console.error("PERSONAL_BACKGROUND_DATABASE_WRITE_FAILED");
     throw error;
   }
 }

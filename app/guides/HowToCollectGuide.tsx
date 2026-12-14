@@ -37,7 +37,7 @@ export default function HowToCollectGuide() {
     <section id="first-pull" className={styles.section}>
       <h2>Your first pull</h2>
       <ol className={styles.steps}>
-        <li><Image src="/upmans/garticupman.png" alt="" width={70} height={70} /><h3>Redeem the reward</h3><p>Open Channel Points on Twitch and choose the normal Upman pull reward.</p></li>
+        <li><Image src="/upmans/normalupman.png" alt="" width={70} height={70} /><h3>Redeem the reward</h3><p>Open Channel Points on Twitch and choose the normal Upman pull reward.</p></li>
         <li><Image src="/upmans/discoupman.png" alt="" width={70} height={70} /><h3>See your result</h3><p>The redemption draws one eligible Upman. It can be a new discovery or a duplicate.</p></li>
         <li><Image src="/upmans/normalupman.png" alt="" width={70} height={70} /><h3>Check your collection</h3><p>A new discovery is added automatically to the Twitch account that redeemed the reward.</p></li>
       </ol>

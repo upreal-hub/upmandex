@@ -13,7 +13,7 @@ export const revalidate = 0;
 export default async function AdminPage() {
   const session = await auth();
   const showRelease = isReleaseOwner(session?.user?.twitchUserId, process.env.UPMANDEX_RELEASE_ADMIN_TWITCH_ID);
-  const [totalUpmans, totalUsers, totalPeople, totalDiscoveries, rarityCounts, relationshipUpmans, latestUpman, recentActivity] =
+  const [totalUpmans, totalUsers, totalPeople, totalDiscoveries, rarityCounts, relationshipUpmans, latestUpman, recentActivity, ocCount, pendingSubmissions, missingProfiles] =
     await Promise.all([
       prisma.upman.count(),
       prisma.user.count(),
@@ -52,6 +52,9 @@ export default async function AdminPage() {
           createdAt: true,
         },
       }),
+      prisma.garticdleOC.count({where:{deleted:false}}),
+      prisma.upmanSubmission.count({where:{status:"PENDING"}}),
+      prisma.user.count({where:{twitchUserId:{not:null},person:{is:null}}}),
     ]);
 
   const possibleDiscoveries = totalUsers * totalUpmans;
@@ -83,6 +86,9 @@ export default async function AdminPage() {
         mismatchCount,
         latestUpman,
         recentActivity,
+        ocCount,
+        pendingSubmissions,
+        missingProfiles,
       }}
     /></>
   );

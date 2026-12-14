@@ -8,7 +8,7 @@ import styles from "../guide.module.css";
 import HowToCollectGuide from "../HowToCollectGuide";
 import DiscoverGuide from "../DiscoverGuide";
 import TwitchCommandsGuide from "../TwitchCommandsGuide";
-import { readCommandCatalog } from "@/lib/twitch-command-store";
+import { readPublicCommandCatalog } from "@/lib/twitch-command-store";
 import { publicCommands } from "@/lib/twitch-command-catalog";
 import UpmandexTutorialGuide from "../UpmandexTutorialGuide";
 
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ topic: st
 export default async function GuidePage({ params }: { params: Promise<{ topic: string }> }) {
   const { topic } = await params;
   if (topic === "stream" || topic === "commands") {
-    const saved = await readCommandCatalog().catch(() => null);
+    const saved = await readPublicCommandCatalog().catch(() => null);
     return <TwitchCommandsGuide catalog={saved ? publicCommands(saved.catalog) : null} />;
   }
   if (topic === "pulls" || topic === "collect") return <HowToCollectGuide />;

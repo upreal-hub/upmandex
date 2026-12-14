@@ -3,6 +3,8 @@ import "server-only";
 import { Prisma, ProfileCosmeticAssetType } from "@/app/generated/prisma/client";
 import { getAchievementCosmetic } from "@/lib/achievements";
 import { prisma } from "@/lib/prisma";
+import {normalizeAppearance,resolveQuestAppearance} from "@/lib/person-appearance";
+import type { AppearanceCrop } from "@/lib/appearance-model";
 import {
   getStreamAchievementBackgroundAppearance,
   type StreamBackgroundAppearance,
@@ -43,6 +45,10 @@ export type StreamProfile = {
         image: string;
       }
     | typeof DEFAULT_BACKGROUND;
+  chatCrop?: AppearanceCrop;
+  cardCrop?: AppearanceCrop;
+  questTitle?: string;
+  questGlow?: string;
   representedUpman: {
     slug: string;
     name: string;
@@ -62,6 +68,7 @@ async function findViewer(
       select: {
         id: true,
         isPublic: true,
+        appearance: true,
         equippedAccentAchievementKey: true,
         equippedBackgroundAchievementKey: true,
         equippedCustomBackground: {
@@ -101,20 +108,14 @@ async function findViewer(
 export async function resolveStreamProfile(
   request: StreamProfileRequest
 ): Promise<StreamProfile> {
-  const [normalUpman, viewer] = await Promise.all([
-    prisma.upman.findUnique({
-      where: { slug: NORMAL_UPMAN_SLUG, ...publicUpmanWhere },
-      select: { slug: true, name: true, image: true },
-    }),
-    findViewer(request.twitchUserId, request.twitchLogin),
-  ]);
-
-  const fallbackUpman = {
-    slug: NORMAL_UPMAN_SLUG,
-    name: "NormalUpman",
-    image: normalUpman?.image ?? null,
+  const viewer=await findViewer(request.twitchUserId,request.twitchLogin);
+  const fallbackUpman=async()=>{
+    const normal=await prisma.upman.findUnique({
+      where:{slug:NORMAL_UPMAN_SLUG,...publicUpmanWhere,rarity:{not:"Secret"}},
+      select:{image:true},
+    });
+    return {slug:NORMAL_UPMAN_SLUG,name:"NormalUpman",image:streamUpmanImage(normal?.image??null)};
   };
-
   if (!viewer || !viewer.person?.isPublic) {
     return {
       twitchUserId: viewer?.twitchUserId ?? request.twitchUserId,
@@ -122,10 +123,13 @@ export async function resolveStreamProfile(
       displayName: viewer?.displayName ?? request.displayName,
       accent: DEFAULT_ACCENT,
       background: DEFAULT_BACKGROUND,
-      representedUpman: fallbackUpman,
+      representedUpman: await fallbackUpman(),
     };
   }
 
+  const prefs=normalizeAppearance(viewer.person.appearance);
+  const quest=await resolveQuestAppearance(viewer.person.id,prefs);
+  const selected=prefs.representation==="auto"?viewer.person.representedUpmans[0]:prefs.representation==="none"?null:await prisma.upman.findFirst({where:{slug:prefs.representation,...publicUpmanWhere,rarity:{not:"Secret"},OR:[{creatorPersonId:viewer.person.id},{representedPersonId:viewer.person.id}]},select:{slug:true,name:true,image:true}});
   const accentKey = viewer.person.equippedAccentAchievementKey;
   const backgroundKey = viewer.person.equippedBackgroundAchievementKey;
   const equippedKeys = [...new Set([accentKey, backgroundKey].filter((key): key is string => Boolean(key)))];
@@ -146,7 +150,7 @@ export async function resolveStreamProfile(
   const achievementBackground = backgroundKey && unlockedKeys.has(backgroundKey)
     ? getAchievementCosmetic(backgroundKey, "background")
     : null;
-  const background = customBackground?.type === ProfileCosmeticAssetType.BACKGROUND && customBackground.image
+  const background = quest.background ? (()=>{const colors=quest.background.gradient.match(/#[a-f0-9]{6}/gi)??["#10224b","#367db9"];return {kind:"achievement" as const,styleKey:quest.background.id,appearance:{skyTop:colors[0],skyBottom:colors.at(-1)!,glow:colors[1]??colors[0],haze:colors.at(-1)!,pattern:"none",glowX:"50%",glowY:"50%",angle:"135deg",opacity:1}};})() : customBackground?.type === ProfileCosmeticAssetType.BACKGROUND && customBackground.image
     ? { kind: "custom" as const, image: customBackground.image }
     : achievementBackground
       ? (() => {
@@ -161,10 +165,14 @@ export async function resolveStreamProfile(
     twitchUserId: viewer.twitchUserId ?? request.twitchUserId,
     login: viewer.twitchLogin,
     displayName: viewer.displayName,
-    accent: accent ?? DEFAULT_ACCENT,
+    accent: quest.glow?{label:quest.glow.name,styleKey:quest.glow.id}:accent ?? DEFAULT_ACCENT,
     background,
-    representedUpman: viewer.person.representedUpmans[0]
-      ? { ...viewer.person.representedUpmans[0], image: streamUpmanImage(viewer.person.representedUpmans[0].image) }
-      : fallbackUpman,
+    ...(viewer.person.appearance ? { chatCrop:prefs.chat, cardCrop:prefs.card } : {}),
+    ...(quest.title ? { questTitle:quest.title.name } : {}),
+    ...(quest.glow ? { questGlow:quest.glow.color } : {}),
+    representedUpman: selected
+      ? { ...selected, image: streamUpmanImage(selected.image) }
+      : await fallbackUpman(),
   };
 }
+

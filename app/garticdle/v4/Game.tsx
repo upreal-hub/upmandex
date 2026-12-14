@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { cropImageStyle, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
 import { normalize } from "@/lib/garticdle-search";
 import type { Choice, DailyState } from "@/lib/garticdle";
@@ -124,7 +125,7 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
     if(editing)form.set("id",editing.id);
     try{
       const data=await json<{status?:string}>(api+(editing?"/community":"/submit"),{method:"POST",body:form});
-      go("My OCs");setNotice(editing?"Changes saved.":data.status==="pending"?"OC submitted for approval.":"OC added.");setRevision(value=>value+1);
+      go("My OCs");setNotice(editing?(data.status==="pending"?"Replacement sent for review. Your approved portrait remains visible.":"Changes saved."):data.status==="pending"?"OC submitted for approval.":"OC added.");setRevision(value=>value+1);
     }catch(error){setMessage((error as Error).message);}
   }
 
@@ -138,10 +139,12 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
   }
 
   const guesses=game?.attempts??[];
+  const activeChoices=new Map(game?.choices.map(entry=>[entry.id,entry]));
+  const classicPortrait=game?.answer ? activeChoices.get(game.answer.id) : undefined;
   const result:Result|undefined=game?.answer?{mode,daily:game.number,seconds:(game.elapsedMs??0)/1000,
     rows:guesses.map(guess=>mode==="Pixel"?[guess.correct?2:0]:(guess.cells??[]).map(cell=>matchTiles[cell.match]))}:undefined;
   const options=query.trim()?game?.choices.filter(entry=>find(entry,query)&&!guesses.some(row=>row.choice.id===entry.id)).slice(0,12)??[]:[];
-  return <main className={s.page} ref={heading} tabIndex={-1}>
+  return <main className={`${s.page} v30-garticdle`} ref={heading} tabIndex={-1}>
     <div className={s.landscape} aria-hidden="true"><div className={s.sun}/><div className={s.clouds}><i/><i/><i/><i/></div></div>
     <div className={s.shell}>
       <nav className={s.nav} aria-label="Garticdle">{navigation.map(item=><button key={item} disabled={busy} className={item==="Submit an OC"?s.primary:undefined} aria-current={view===item?"page":undefined} onClick={()=>go(item)}>{item}</button>)}</nav>
@@ -153,7 +156,7 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
             const current=progress[modeKey(key)];
             const action=current?.solved?"View Result":current?.attempts?"Resume":"Play";
             return <section key={key} className={s.mode} data-mode={key}><h2>{key} Daily</h2>
-              <div className={s.modeArt} aria-hidden="true">{key==="Classic"?<span className={s.clues}><b>✦</b><b>☾</b><b>☁</b><b>♥</b><b>✿</b><b>✧</b></span>:<span className={s.pixelEmblem}>▦</span>}</div>
+              <div className={s.modeArt} aria-hidden="true">{key==="Classic"?<span className={s.clues}><b>✦</b><b>☾</b><b>☁</b><b>♥</b><b>✿</b><b>✧</b></span>:<Image className={s.pixel} src="/v30/garticdle-pixel-emblem.png" alt="" width={320} height={320} unoptimized/>}</div>
               <p>{key==="Classic"?"Follow nine clues to find the mystery OC.":"Recognise an OC as the portrait comes into focus."}</p>
               <button className={`${s.primary} ${s.modeAction}`} aria-label={action+" "+key+" Daily"} onClick={()=>play(key)}>{action}</button></section>;
           })}</div>
@@ -163,9 +166,11 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
           {!game&&!message&&<p role="status">Loading today’s puzzle…</p>}
           {game?.paused&&<p>Today’s Daily is paused. Try again tomorrow.</p>}
           {game&&!game.paused&&(mode==="Pixel"?!game.hasImage:!game.choices.length)&&<p>No eligible OCs are available yet.</p>}
-          {game&&mode==="Pixel"&&game.hasImage&&<Pixel state={game}/>}
+          {game&&mode==="Pixel"&&game.hasImage&&!game.answer&&<Pixel state={game}/>}
           {result&&game?.answer?<><div className={`${s.victory} ${celebrate?s.celebrate:""}`}>
-            <span className={s.sparkles} aria-hidden="true">✦ ✧ ✦</span><h2>Daily Solved!</h2><Portrait oc={game.answer} showImage={mode==="Classic"}/>
+            <span className={s.sparkles} aria-hidden="true">✦ ✧ ✦</span><h2>Daily Solved!</h2>
+            <Portrait oc={game.answer} image={mode==="Pixel" ? game.answer : classicPortrait??null}
+              source={mode==="Pixel" ? pixelSource(game) : undefined}/>
             <p>{result.rows.length} {result.rows.length===1?"guess":"guesses"}{game.elapsedMs!=null&&` · ${result.seconds.toFixed(1)} s`}</p>
             <button onClick={()=>play(mode==="Classic"?"Pixel":"Classic")}>Visit {mode==="Classic"?"Pixel":"Classic"} Daily</button>
             <div className={s.clock}>Next Daily <strong>{clock}</strong></div>
@@ -175,7 +180,9 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
               {query.trim()&&<div className={s.suggestions}>{options.map(entry=><button type="button" disabled={busy} key={entry.id} onClick={()=>void guess(entry)}>{entry.name} <small>by {entry.creator}</small></button>)}{!options.length&&<p>No available guesses match.</p>}</div>}
             </form>
             {mode==="Classic"?<><p>✓ Match · ◐ Partial · × Different · — Unknown</p>{guesses.length>0&&<div className={s.tableWrap} tabIndex={0} aria-label="Guess comparison"><table><thead><tr><th>OC</th>{fieldsWithCreator.map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>
-              {[...guesses].reverse().map(guess=><tr key={guess.choice.id}><th scope="row">{guess.choice.name}</th>{guess.cells.map((cell,index)=><td key={index} data-match={cell.match==="exact"} data-result={matchTiles[cell.match]} title={matchLabels[cell.match]}>{cell.values.join(", ")||"—"}</td>)}</tr>)}
+              {[...guesses].reverse().map(guess=><tr key={guess.choice.id}><th scope="row"><span className={s.guessName}>
+                <PortraitImage oc={activeChoices.get(guess.choice.id)} /><span>{guess.choice.name}</span>
+              </span></th>{guess.cells.map((cell,index)=><td key={index} data-match={cell.match==="exact"} data-result={matchTiles[cell.match]} title={matchLabels[cell.match]}>{cell.values.join(", ")||"-"}</td>)}</tr>)}
             </tbody></table></div>}</>:<ol className={s.guesses}>{guesses.map(guess=><li key={guess.choice.id}>{guess.choice.name} · {guess.choice.creator} <strong>×</strong></li>)}</ol>}
             <details><summary>How to play</summary><p>{mode==="Classic"?"Compare each guess with the mystery OC. Matching clues bring you closer.":"Every incorrect guess reveals more of the mystery portrait."}</p></details>
           </>}
@@ -216,17 +223,29 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
   </main>;
 }
 
-function Portrait({oc,showImage=true}:{oc:Choice;showImage?:boolean}) {
+function PortraitImage({oc,source}:{oc?:Choice;source?:string}) {
+  const [failedSource,setFailedSource]=useState<string>();
+  const url=oc?.hasPortrait ? source??picture(oc) : undefined;
+  if(!url||!oc?.crop||failedSource===url)return <span className={s.portraitPlaceholder} aria-hidden="true">☁</span>;
+  return <span className={s.cropCircle}>
+    {/* eslint-disable-next-line @next/next/no-img-element -- same-origin portrait and saved crop */}
+    <img src={url} alt="" style={cropImageStyle(oc.crop)} onError={()=>setFailedSource(url)}/>
+  </span>;
+}
+
+function Portrait({oc,image,source}:{oc:Choice;image?:Choice|null;source?:string}) {
+  const artwork=image===undefined?oc:image;
   return <figure className={s.portrait}>
-    {/* eslint-disable-next-line @next/next/no-img-element -- same-origin portrait and custom crop */}
-    {showImage&&(oc.hasPortrait&&oc.crop?<div className={s.cropCircle}><img src={picture(oc)} alt={oc.name} style={cropImageStyle(oc.crop)}/></div>:<div aria-label="No portrait">☁</div>)}
+    <PortraitImage oc={artwork??undefined} source={source}/>
     <figcaption><strong>{oc.name}</strong><small>Created by {oc.creator}</small></figcaption>
   </figure>;
 }
 
+const pixelSource=(state:DailyState)=>api+"/pixel/image?day="+state.date+"&revision="+state.attempts.length;
+
 function Pixel({state}:{state:DailyState}) {
   // eslint-disable-next-line @next/next/no-img-element -- the endpoint serves only the player's authorized stage
-  return <img className={s.pixel} src={api+"/pixel/image?day="+state.date+"&revision="+state.attempts.length} alt={state.answer?"Original portrait":"Pixelated mystery portrait"}/>;
+  return <img className={s.pixel} src={pixelSource(state)} alt="Pixelated mystery portrait"/>;
 }
 
 function ResultGrid({rows}:{rows:number[][]}) {
@@ -259,3 +278,4 @@ function ShareCard({result,player}:{result:Result;player:CardPlayer}) {
     <p role="status">{notice}</p>
   </section>;
 }
+

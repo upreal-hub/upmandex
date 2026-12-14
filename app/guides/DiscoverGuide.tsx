@@ -21,7 +21,7 @@ export default function DiscoverGuide() {
       <div className={styles.sky} aria-hidden="true">
         <span className={styles.cloud} /><span className={styles.stars}>✧　⋆　✦</span>
         <Image className={styles.spriteMain} src="/upmans/normalupman.png" alt="" width={220} height={220} />
-        <Image className={styles.spriteSide} src="/upmans/garticupman.png" alt="" width={135} height={135} />
+        <Image className={styles.spriteSide} src="/upmans/normalupman.png" alt="" width={135} height={135} />
       </div>
     </header>
     <section className={styles.feature} aria-labelledby="dex-title">

@@ -1,3 +1,4 @@
+import {recordIntegrationError} from "@/lib/database-health";
 import { NextResponse } from "next/server";
 
 import { getBearerToken } from "@/lib/streamerbot-auth";
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     const card = await resolveStreamCard(validation.data);
     return NextResponse.json({ success: true, card });
   } catch {
+    recordIntegrationError("streamCard");
     return NextResponse.json(
       { success: false, error: "Unable to resolve stream card" },
       { status: 500 }

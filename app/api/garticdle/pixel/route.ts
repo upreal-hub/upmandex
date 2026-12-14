@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sameOrigin } from "@/lib/garticdle-access";
 import { pixelDay, readRun, recordGuess } from "@/lib/garticdle-dailies";
 import { attachPixelGuest, pixelPlayer } from "@/lib/garticdle-pixel-access";
-import { dailyWindow, type Choice } from "@/lib/garticdle";
+import { choice, dailyWindow, type Choice } from "@/lib/garticdle";
 
 const headers = {"Cache-Control":"private, no-store"};
 const publicChoice = ({id,name,creator}:Choice) => ({id,name,creator});
@@ -19,7 +19,7 @@ function output(current: NonNullable<Awaited<ReturnType<typeof load>>>, request:
   const {day,run,window,identity} = current;
   const result = NextResponse.json({
     ...window, choices:day.active.map(publicChoice), attempts:run?.guesses ?? [],
-    answer:run?.wonAt && day.target ? publicChoice(day.target) : null,
+    answer:run?.wonAt && day.target ? choice(day.target) : null,
     paused:day.paused, elapsedMs:run?.elapsedMs ?? null, hasImage:!!day.target,
   },{headers});
   return attachPixelGuest(result,request,identity.token);

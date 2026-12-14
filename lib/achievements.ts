@@ -264,46 +264,44 @@ export async function getAchievementProgress(personId: string): Promise<Achievem
   });
   if (!person) return null;
 
-  const [upmans, creations, artworks, submissions, inventory, pulls, checkIns, firsts, garticParticipations, eventGrants] = await Promise.all([
-    prisma.upman.findMany({ where: classicCollectionUpmanWhere, select: { id: true, rarity: true } }),
+  const [upmans, creations, artworks, submissions, inventory, pulls, streamEvents, eventGrants] = await Promise.all([
+    prisma.upman.groupBy({by:["rarity"],where:classicCollectionUpmanWhere,_count:{_all:true}}),
     prisma.upman.count({ where: { creatorPersonId: person.id } }),
     prisma.personArtwork.count({ where: { personId: person.id } }),
     person.userId ? prisma.upmanSubmission.count({ where: { userId: person.userId } }) : Promise.resolve(0),
     person.userId
-      ? prisma.inventory.findMany({
-        where: { userId: person.userId, upman: classicCollectionUpmanWhere },
-        select: { upman: { select: { rarity: true } } },
+      ? prisma.upman.groupBy({by:["rarity"],
+        where: {...classicCollectionUpmanWhere,inventory:{some:{userId:person.userId}}},
+        _count:{_all:true},
       })
       : Promise.resolve([]),
-    person.userId ? prisma.pullEvent.findMany({ where: { userId: person.userId }, select: { result: true, upmanRarity: true } }) : Promise.resolve([]),
-    person.userId ? prisma.twitchAchievementEvent.count({ where: { userId: person.userId, kind: "CHECK_IN" } }) : Promise.resolve(0),
-    person.userId ? prisma.twitchAchievementEvent.count({ where: { userId: person.userId, kind: "FIRST" } }) : Promise.resolve(0),
-    person.userId ? prisma.twitchAchievementEvent.count({ where: { userId: person.userId, kind: "GARTIC_PARTICIPATION" } }) : Promise.resolve(0),
-    person.userId ? prisma.upmanAcquisitionGrant.findMany({ where: { userId: person.userId, rule: { method: "EVENT_REDEEM" } }, select: { upmanId: true, rule: { select: { eventId: true } } } }) : Promise.resolve([]),
+    person.userId ? prisma.pullEvent.groupBy({ by: ["result", "upmanRarity"], where: { userId: person.userId }, _count: { _all: true } }) : Promise.resolve([]),
+    person.userId ? prisma.twitchAchievementEvent.groupBy({by:["kind"],where:{userId:person.userId,kind:{in:["CHECK_IN","FIRST","GARTIC_PARTICIPATION"]}},_count:{_all:true}}) : Promise.resolve([]),
+    person.userId ? prisma.$queryRaw<{events:number;upmans:number}[]>`SELECT count(DISTINCT r."eventId")::int events,count(DISTINCT g."upmanId")::int upmans FROM "UpmanAcquisitionGrant" g JOIN "UpmanAcquisitionRule" r ON r.id=g."ruleId" WHERE g."userId"=${person.userId} AND r.method='EVENT_REDEEM'` : Promise.resolve([]),
   ]);
 
   const rarityTotal = new Map<string, number>();
   const rarityOwned = new Map<string, number>();
-  for (const upman of upmans) rarityTotal.set(upman.rarity, (rarityTotal.get(upman.rarity) ?? 0) + 1);
-  for (const item of inventory) rarityOwned.set(item.upman.rarity, (rarityOwned.get(item.upman.rarity) ?? 0) + 1);
+  for (const upman of upmans) rarityTotal.set(upman.rarity,upman._count._all);
+  for (const item of inventory) rarityOwned.set(item.rarity,item._count._all);
 
   const context: EvaluationContext = {
     hasLinkedUser: Boolean(person.userId),
-    collectionOwned: inventory.length,
-    collectionTotal: upmans.length,
+    collectionOwned: inventory.reduce((sum,item)=>sum+item._count._all,0),
+    collectionTotal: upmans.reduce((sum,item)=>sum+item._count._all,0),
     rarityOwned,
     rarityTotal,
-    pulls: pulls.length,
-    duplicatePulls: pulls.filter((pull) => pull.result === "DUPLICATE").length,
+    pulls: pulls.reduce((total, pull) => total + pull._count._all, 0),
+    duplicatePulls: pulls.reduce((total, pull) => total + (pull.result === "DUPLICATE" ? pull._count._all : 0), 0),
     hasLegendaryPull: pulls.some((pull) => pull.upmanRarity === "Legendary"),
     creations,
     submissions,
     artworks,
-    checkIns,
-    firsts,
-    garticParticipations,
-    events: new Set(eventGrants.map((grant) => grant.rule.eventId).filter(Boolean)).size,
-    eventUpmans: new Set(eventGrants.map((grant) => grant.upmanId)).size,
+    checkIns:streamEvents.find(row=>row.kind==="CHECK_IN")?._count._all??0,
+    firsts:streamEvents.find(row=>row.kind==="FIRST")?._count._all??0,
+    garticParticipations:streamEvents.find(row=>row.kind==="GARTIC_PARTICIPATION")?._count._all??0,
+    events:eventGrants[0]?.events??0,
+    eventUpmans:eventGrants[0]?.upmans??0,
   };
   const unlocks = new Map(person.achievements.map((achievement) => [achievement.achievementKey, achievement.unlockedAt.toISOString()]));
   const byFamily = new Map<string, AchievementFamily>();
@@ -342,6 +340,14 @@ export async function getAchievementProgress(personId: string): Promise<Achievem
   const families = [...byFamily.values()]
     .map((family) => ({ ...family, milestones: family.milestones.sort((a, b) => definitions.find((definition) => definition.key === a.key)!.order - definitions.find((definition) => definition.key === b.key)!.order) }))
     .sort((a, b) => a.order - b.order);
+  const retired = [...unlocks.entries()].flatMap(([key, unlockedAt]) => {
+    const title = getAchievementDefinition(key) ? null : getAchievementCosmetic(key, "title");
+    if (!title) return [];
+    return [{ key, label: title.label, current: 1, target: 1, displayCurrent: 1, displayTarget: 1,
+      trackable: false, isCurrentlyComplete: true, isUnlocked: true, unlockedAt }];
+  });
+  if (retired.length) families.push({ key: "legacy", category: "GARTIC", name: "Legacy",
+    description: "Achievements earned under previous rules.", order: 999, milestones: retired });
   const visibleMilestones = families.flatMap((family) => family.milestones.filter((milestone) => milestone.trackable || milestone.isUnlocked));
   const unlocked = visibleMilestones.filter((milestone) => milestone.isUnlocked);
 
@@ -367,6 +373,7 @@ export async function syncPersonAchievements(personId: string) {
     .filter((milestone) => milestone.trackable && milestone.isCurrentlyComplete && !milestone.isUnlocked)
     .map((milestone) => ({ personId, achievementKey: milestone.key }));
 
+  if (!pending.length) return progress;
   if (pending.length) {
     await prisma.personAchievement.createMany({ data: pending, skipDuplicates: true });
   }

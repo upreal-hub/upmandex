@@ -38,13 +38,20 @@ test("real Proxy and Auth.js handlers protect Preview requests without external 
     const originalQuery = prisma.$queryRaw;
     context.after(() => { prisma.$queryRaw = originalQuery; });
     prisma.$queryRaw = (async () => [{ status: publication, version: 0 }]) as typeof prisma.$queryRaw;
-    const originalFind = prisma.upman.findFirst;
-    context.after(() => { prisma.upman.findFirst = originalFind; });
-    prisma.upman.findFirst = (async (input: { where: { image: string; dexVisibility: string; rarity: { not: string } } }) => {
-      assert.equal(input.where.dexVisibility, "PUBLIC");
-      assert.deepEqual(input.where.rarity, { not: "Secret" });
-      return input.where.image === "/upmans/normalupman.png" ? { id: "fixture" } : null;
-    }) as unknown as typeof prisma.upman.findFirst;
+    const originalFind = prisma.upman.findMany;
+    context.after(() => { prisma.upman.findMany = originalFind; });
+    prisma.upman.findMany = (async (input: { where: { image: {equals:string} } }) => {
+      const image=input.where.image.equals;
+      return image==="/upmans/normalupman.png"?[{image,dexVisibility:"PUBLIC",rarity:"Common"}]:
+        image==="/upmans/hidden.png"?[{image,dexVisibility:"HIDDEN",rarity:"Secret"}]:[];
+    }) as unknown as typeof prisma.upman.findMany;
+    const previousUserFind=prisma.user.findUnique;
+    const previousInventoryFind=prisma.inventory.findFirst;
+    context.after(()=>{prisma.user.findUnique=previousUserFind;prisma.inventory.findFirst=previousInventoryFind;});
+    prisma.user.findUnique=(async (input:{where:{twitchUserId:string}})=>
+      ({id:input.where.twitchUserId,person:{id:"fixture-person-"+input.where.twitchUserId},role:input.where.twitchUserId==="222"?"ADMIN":"USER"})) as unknown as typeof prisma.user.findUnique;
+    prisma.inventory.findFirst=(async (input:{where:{userId:string}})=>
+      input.where.userId==="111"?{id:"fixture-inventory"}:null) as unknown as typeof prisma.inventory.findFirst;
     const cookie = async (id: string, isAdmin = false) =>
       salt + "=" + await encode({ secret, salt, token: { twitchUserId: id, isAdmin } });
     const call = async (path: string, init?: ConstructorParameters<typeof NextRequest>[1],
@@ -66,7 +73,9 @@ test("real Proxy and Auth.js handlers protect Preview requests without external 
     assert.equal((await call("/api/viewer-inventory")).status, 401);
     assert.equal((await call("/upmans/normalupman.png")).headers.get("x-middleware-next"), "1");
     assert.equal((await call("/upmans/normalupman.png", { method: "HEAD" })).headers.get("x-middleware-next"), "1");
-    assert.equal((await call("/upmans/hidden.png")).status, 307);
+    assert.equal((await call("/upmans/hidden.png")).status, 404);
+    assert.equal((await call("/upmans/hidden.png",{headers:{cookie:await cookie("111")}})).headers.get("x-middleware-next"),"1");
+    assert.equal((await call("/upmans/hidden.png",{headers:{cookie:await cookie("222")}})).headers.get("x-middleware-next"),"1");
     assert.equal((await call("/upmans/normalupman.png?other=1")).status, 307);
     assert.equal((await call("/api/submission-media/fixture?stream=1")).headers.get("x-middleware-next"), "1");
     assert.equal((await call("/api/submission-media/fixture")).status, 401);
@@ -127,6 +136,11 @@ test("real Proxy and Auth.js handlers protect Preview requests without external 
     }));
     assert.equal((await session.json()).user.twitchUserId, "222");
     publication = "PUBLIC";
+    assert.equal((await call("/upmans/hidden.png")).status,404);
+    assert.equal((await call("/upmans/hidden.png",{headers:{cookie:await cookie("333")}})).status,404);
+    assert.equal((await call("/upmans/hidden.png",{headers:{cookie:await cookie("111")}})).headers.get("x-middleware-next"),"1");
+    assert.equal((await call("/upmans/hidden.png",{headers:{cookie:await cookie("222")}})).headers.get("x-middleware-next"),"1");
+
     assert.equal((await call("/")).headers.get("x-middleware-next"), "1");
     assert.equal((await call("/upmans")).headers.get("x-middleware-next"), "1");
     for (const method of ["GET", "HEAD"]) {
@@ -134,6 +148,11 @@ test("real Proxy and Auth.js handlers protect Preview requests without external 
       assert.equal(waiting.status, 307);
       assert.equal(waiting.headers.get("location"), deploymentOrigin + "/");
     }
+    // A previously observed PUBLIC state must not be reused when the database fails.
+    const healthyQuery=prisma.$queryRaw;
+    prisma.$queryRaw=(async()=>{throw new Error("fixture database unavailable");}) as typeof prisma.$queryRaw;
+    assert.equal((await call("/")).headers.get("location"),origin+"/waiting");
+    prisma.$queryRaw=healthyQuery;
     publication = "PRIVATE";
     assert.equal((await call("/api/viewer-inventory")).status, 401);
     assert.equal((await call("/waiting")).headers.get("x-middleware-next"), "1");

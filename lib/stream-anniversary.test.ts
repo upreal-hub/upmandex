@@ -70,9 +70,11 @@ test("stream routes and achievements with isolated Twitch and Prisma mocks", asy
   });
 
   await context.test("private or missing profiles fall back without leaking cosmetics or hidden artwork", async (test) => {
+    const revision="/api/upman-art/revision-"+"a".repeat(64);
+    let normalImage:string|null=null;
     mockPrisma(test, prisma.upman, "findUnique", async ({ where }: { where: object }) => {
-      assert.deepEqual(where, { slug: "normalupman", dexVisibility: "PUBLIC" });
-      return null;
+      assert.deepEqual(where, { slug: "normalupman", dexVisibility: "PUBLIC",rarity:{not:"Secret"} });
+      return normalImage?{image:normalImage}:null;
     });
     mockPrisma(test, prisma.user, "findUnique", async () => ({ ...viewer, avatar: null, person: {
       id: "private", isPublic: false, equippedCustomBackground: { image: "/private.png" },
@@ -83,6 +85,9 @@ test("stream routes and achievements with isolated Twitch and Prisma mocks", asy
     assert.equal(result.status, 200);
     assert.deepEqual(projection.background, { kind: "default" });
     assert.deepEqual(projection.representedUpman, { slug: "normalupman", name: "NormalUpman", image: null });
+    normalImage=revision;
+    const updated=(await (await profile(request("stream-profile","fixture-chat",viewer))).json()).profile;
+    assert.equal(updated.representedUpman.image,revision+"?stream=1");
     const fallback = (await (await card(request("stream-card", "fixture-chat", viewer))).json()).card;
     assert.equal(fallback.kind, "twitch");
     assert.equal(fallback.personId, undefined);
@@ -122,6 +127,7 @@ test("stream routes and achievements with isolated Twitch and Prisma mocks", asy
     const upman = { id: "upman", slug: "normalupman", name: "NormalUpman", rarity: "Legendary", image: "/upmans/normalupman.png", creator: "Creator", dexVisibility: "PUBLIC" };
     const transaction = {
       user: { findUnique: async () => savedViewer, update: async () => savedViewer },
+      person: { findUnique: async () => ({ id: "already-linked" }) },
       pullEvent: {
         findUnique: async ({ where }: { where: { requestId: string } }) => events.get(where.requestId) ?? null,
         create: async ({ data }: { data: { requestId: string } }) => events.set(data.requestId, data),
@@ -178,6 +184,7 @@ test("stream routes and achievements with isolated Twitch and Prisma mocks", asy
     mockPrisma(test, prisma.person, "findUnique", async () => null);
     const transaction = {
       user: { findFirst: async () => ({ ...viewer, id: "user", person: { id: "person" } }) },
+      adminRecord: { findMany: async () => [] },
       twitchAchievementEvent: { findUnique, create: async ({ data }: { data: { redemptionId: string; sessionId: string | null } }) => events.set(data.redemptionId, data), count: async () => 1 },
     };
     mockPrisma(test, prisma, "$transaction", async (fn: (tx: typeof transaction) => unknown) => fn(transaction));
@@ -202,14 +209,14 @@ test("stream routes and achievements with isolated Twitch and Prisma mocks", asy
     const upmans = rarities.map((rarity, index) => ({ id: String(index), rarity }));
     let complete = false;
     mockPrisma(test, prisma.person, "findUnique", async () => ({ id: "person", userId: "user", achievements: entries }));
-    mockPrisma(test, prisma.upman, "findMany", async () => upmans);
+    mockPrisma(test, prisma.upman, "groupBy", async ({where}:{where:{inventory?:unknown}}) => where.inventory&&!complete?[]:upmans.map(({rarity})=>({rarity,_count:{_all:1}})));
     mockPrisma(test, prisma.upman, "count", async () => complete ? 50 : 0);
     mockPrisma(test, prisma.personArtwork, "count", async () => complete ? 100 : 0);
     mockPrisma(test, prisma.upmanSubmission, "count", async () => complete ? 25 : 0);
-    mockPrisma(test, prisma.inventory, "findMany", async () => complete ? upmans.map(upman => ({ upman })) : []);
-    mockPrisma(test, prisma.pullEvent, "findMany", async () => complete ? Array.from({ length: 500 }, () => ({ upmanRarity: "Legendary", result: "DUPLICATE" })) : []);
-    mockPrisma(test, prisma.twitchAchievementEvent, "count", async () => complete ? 100 : 0);
-    mockPrisma(test, prisma.upmanAcquisitionGrant, "findMany", async () => complete ? Array.from({ length: 50 }, (_, index) => ({ upmanId: String(index), rule: { eventId: String(index) } })) : []);
+
+    mockPrisma(test, prisma.pullEvent, "groupBy", async () => complete ? [{ upmanRarity: "Legendary", result: "DUPLICATE", _count: { _all: 500 } }] : []);
+    mockPrisma(test, prisma.twitchAchievementEvent, "groupBy", async () => complete ? ["CHECK_IN","FIRST","GARTIC_PARTICIPATION"].map(kind=>({kind,_count:{_all:100}})):[]);
+    mockPrisma(test, prisma, "$queryRaw", async () => [{events:complete?50:0,upmans:complete?50:0}]);
     const writes = mockPrisma(test, prisma.personAchievement, "createMany", async ({ data, skipDuplicates }: { data: { achievementKey: string }[]; skipDuplicates: boolean }) => {
       assert.equal(skipDuplicates, true);
       entries.push(...data.map(({ achievementKey }: { achievementKey: string }) => ({ achievementKey, unlockedAt: new Date(0) })));

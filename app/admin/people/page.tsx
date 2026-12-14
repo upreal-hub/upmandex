@@ -1,3 +1,4 @@
+import Workspace from "../workspace/Workspace";
 import { prisma } from "@/lib/prisma";
 
 import PeopleManager from "./PeopleManager";
@@ -33,7 +34,7 @@ export default async function AdminPeoplePage() {
     }),
   ]);
 
-  return (
+  return (<> <header className="admin-heading"><h1>Members</h1></header><Workspace section="members"/>
     <PeopleManager
       people={people.map((person) => ({
         id: person.id,
@@ -55,6 +56,7 @@ export default async function AdminPeoplePage() {
         avatar: user.avatar,
         linkedPerson: user.person,
       }))}
-    />
+    /></>
   );
 }
+

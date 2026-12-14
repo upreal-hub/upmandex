@@ -5,6 +5,9 @@ import type { ActivityAction, ActivityOrigin } from "@/app/generated/prisma/clie
 import { formatActivityDescription } from "@/lib/activity";
 
 type DashboardData = {
+  ocCount:number;
+  pendingSubmissions:number;
+  missingProfiles:number;
   totalUpmans: number;
   totalUsers: number;
   totalPeople: number;
@@ -40,11 +43,7 @@ type AdminDashboardProps = {
 
 function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <article className="rounded-3xl border border-sky-100 bg-gradient-to-br from-white to-sky-50 p-5 shadow-sm">
-      <p className="text-sm font-bold text-sky-600">{label}</p>
-      <p className="mt-3 text-4xl font-black tracking-tight text-sky-950">{value}</p>
-      <p className="mt-2 text-xs leading-5 text-sky-700">{detail}</p>
-    </article>
+    <div><strong>{value}</strong><span>{label}</span><small>{detail}</small></div>
   );
 }
 
@@ -57,19 +56,18 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
 
   return (
     <main>
-      <header className="mb-8">
-        <p className="text-sm font-black uppercase tracking-[0.25em] text-cyan-600">
-          Anniversary Admin
-        </p>
-        <h1 className="mt-2 text-4xl font-black tracking-tight text-sky-950 sm:text-5xl">
-          Admin Studio
-        </h1>
-        <p className="mt-3 max-w-2xl text-sky-700">
-          A clear, safe control room for the UPMANDEX anniversary environment.
-        </p>
-      </header>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dex statistics">
+      <header className="admin-heading"><p>UPMANDEX ADMIN</p><h1>Dashboard</h1><span>Manage Cloud World.</span></header>
+      <section className="admin-metrics admin-overview-metrics" aria-label="Cloud World overview">
+        <div><strong>{data.totalPeople}</strong><span>Members</span></div>
+        <div><strong>{data.totalUpmans}</strong><span>Upmans</span></div>
+        <div><strong>{data.ocCount}</strong><span>OCs</span></div>
+        <div><strong>{data.pendingSubmissions}</strong><span>Pending submissions</span></div>
+        <div><strong><Link href="/admin/workspace?section=breach">Check status</Link></strong><span>Cloud Breach</span></div>
+        <div><strong><Link href="/admin/workspace?section=health">Check service</Link></strong><span>Cloud Upman</span></div>
+        <div><strong>{data.missingProfiles}</strong><span>Profile issues</span></div>
+      </section>
+      <section className="admin-panel"><h2>Quick actions</h2><div className="admin-actions">{[["Upmans","/admin/upmans"],["Submissions","/admin/upman-submissions"],["Members","/admin/people"],["Pull Capsules","/admin/workspace?section=capsules"],["Announcements","/admin/workspace?section=announcements"]].map(([label,href])=><Link key={href} className="button" href={href}>{label}</Link>)}</div></section>
+      <section className="admin-metrics" aria-label="Dex statistics">
         <StatCard label="Total Upmans" value={String(data.totalUpmans)} detail="Available in the Dex" />
         <StatCard label="People" value={String(data.totalPeople)} detail={`${data.canonicalCreators} structured creators`} />
         <StatCard label="Total Viewers" value={String(data.totalUsers)} detail="Registered Twitch collectors" />
@@ -184,3 +182,4 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
     </main>
   );
 }
+

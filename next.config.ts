@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: { "/api/upman-art/*": ["./private/upman-art/garticupman.png"] },
   images: {
     // Authenticated media must be requested by the browser with its session,
     // never fetched without cookies or retained in the shared image optimizer cache.
