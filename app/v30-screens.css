@@ -1060,3 +1060,11 @@ html[data-theme=night] .notice-read {color:#aecaff}
 .site-frame:has(.v30-home-shell) .ambient-cloud::after,.site-frame:has(.v30-wardrobe-shell) .ambient-cloud::after{width:42%;height:130%;left:48%}
 .v30-reference .hotbar .account-menu .account-notifications small{font-size:.74rem;font-weight:850}
 .v30-reference .v30-account-toggle{position:relative}
+
+/* V30 profile panels without decorative illustration columns. */
+.v30-reference .wardrobe-page .wardrobe-scenes article,
+.v30-reference .wardrobe-page .wardrobe-adventures .wardrobe-adventure { grid-template-columns: minmax(0,1fr); min-height: 0; align-content: start; padding: clamp(16px,2.4vw,27px); }
+.v30-reference .member-progress-layout { align-items: stretch; }
+.v30-reference .member-quest-panel { display: flex; flex-direction: column; gap: 14px; }
+.v30-reference .member-quest-panel > details { order: 2; margin-top: auto; }
+.v30-reference .member-quest-panel > h2 { margin-bottom: 0; }

@@ -259,3 +259,20 @@
 .inlineCustomization .customizationDialog { border-radius:3rem 4rem 3.2rem 3.8rem; background:radial-gradient(ellipse at 90% 0%,color-mix(in srgb,#a8eaff 30%,transparent),transparent 42%),var(--surface-strong); box-shadow:0 .5rem 0 color-mix(in srgb,#70c6e2 25%,transparent); }.slotTabs { border:0; background:transparent; }.slotTabs button { border:1px solid var(--line); border-radius:2rem 2.6rem 2.1rem 2.5rem; background:var(--surface); }.cosmeticOption { border-width:2px; border-radius:1.35rem 1.7rem 1.4rem 1.8rem; transition:transform .2s,box-shadow .2s; }.cosmeticOption:hover { transform:translateY(-2px); }.cosmeticOption[data-equipped="true"] { border-color:#38aa77; box-shadow:0 0 0 .2rem color-mix(in srgb,#68dca4 35%,transparent),0 .4rem 1rem #4cb98535; }.cosmeticOption[data-selected="true"] { outline:2px dashed #368fbd; outline-offset:2px; }.lockedRewards article { border:1px dashed var(--line); background:color-mix(in srgb,var(--ink) 9%,var(--surface)); }
 @media(max-width:650px) { .mySky { grid-template-columns:1fr; }.skyDetails { grid-template-columns:repeat(2,minmax(0,1fr)); }.inlineCustomization .customizationDialog { border-radius:2rem; }.slotTabs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(prefers-reduced-motion:reduce) { .profileTabs button,.profileTabs a,.cosmeticOption,.heroLinks a,.skyIntro a,.skyDetails a { transition:none; }.profileTabs a:hover,.profileTabs button:hover,.cosmeticOption:hover,.heroLinks a:hover,.skyIntro a:hover,.skyDetails a:hover { transform:none; } }
+
+/* Standalone V30 public banner: the image fills the entire former header box. */
+.header.publicBanner { min-height: 0; height: clamp(10rem, 22vw, 17.75rem); padding: 0; }
+.publicBanner .customProfileBanner, .publicBanner .headerBanner { inset: 0; height: 100%; }
+.publicBanner .customProfileBanner::after { display: none; }
+.publicBanner .headerBanner::after { background: radial-gradient(ellipse at 86% 14%, #ffffff38, transparent 65%); }
+.publicBanner .customProfileImage { object-fit: cover; object-position: center; }
+
+.achievementsSummary.publicAchievements { display: flex; flex-direction: column; align-items: stretch; gap: .85rem; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.publicAchievements > div:first-child { order: 0; text-align: left; }
+.publicAchievements .eyebrow { display: none; }
+.publicAchievements .featuredBadges { order: 1; min-width: 0; width: 100%; justify-items: stretch; }
+.publicAchievements .featuredBadges > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: .6rem; width: 100%; justify-content: stretch; }
+.publicAchievements .featuredBadges span { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .25rem .5rem; overflow-wrap: anywhere; }
+.publicAchievements .achievementsTitle { font-size: clamp(1.1rem,2vw,1.5rem); }
+.publicAchievements .featuredBadges small { grid-column: 2; }
+.publicAchievements .achievementsButton { order: 2; align-self: flex-start; }

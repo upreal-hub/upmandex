@@ -1,11 +1,34 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import sharp from "sharp";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { managedArtFile } from "@/lib/upman-art-policy";
+import { cropUpmanArtwork } from "@/lib/admin-upman-crop";
 import { requireAdmin } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { createActivityLogData } from "@/lib/activity";
 
 const reply=(body:object,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 const sign=(token:string)=>createHmac("sha256",process.env.AUTH_SECRET!).update("admin-art-v07:"+token).digest();
+
+// Only the original of an existing Upman may be retrieved, by an ADMIN.
+export async function GET(request:Request) {
+  try {
+    const auth=await requireAdmin();
+    if(!auth.ok)return auth.response;
+    const slug=new URL(request.url).searchParams.get("slug");
+    if(!slug||!/^[a-z0-9_-]{1,100}$/.test(slug))return reply({error:"Choose an Upman."},400);
+    const upman=await prisma.upman.findUnique({where:{slug},select:{image:true}});
+    if(!upman)return reply({error:"Upman unavailable."},404);
+    const revision=/^\/api\/upman-art\/revision-([a-f0-9]{64})$/.exec(upman.image);
+    const local=/^\/upmans\/([a-zA-Z0-9_-]+\.(?:png|jpe?g|webp))$/.exec(upman.image);
+    let bytes:Uint8Array|undefined;
+    if(revision)bytes=(await prisma.adminUpmanArtwork.findUnique({where:{id:revision[1]},select:{original:true}}))?.original;
+    else if(upman.image==="/api/upman-art/"+managedArtFile)bytes=await readFile(path.join(process.cwd(),"private","upman-art",managedArtFile));
+    else if(local)bytes=await readFile(path.join(process.cwd(),"public","upmans",local[1]));
+    if(!bytes||bytes.length>2_500_000)return reply({error:"Original unavailable here. Upload its source file instead."},404);
+    return new Response(new Uint8Array(bytes),{headers:{"Content-Type":"application/octet-stream","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+  } catch {return reply({error:"Original unavailable here. Upload its source file instead."},404);}
+}
 
 export async function POST(request:Request) {
   if(request.headers.get("origin")!==new URL(request.url).origin)return reply({error:"Invalid origin."},403);
@@ -23,18 +46,13 @@ export async function POST(request:Request) {
       if(!Number.isInteger(value)||value<min||value>max)throw new RangeError();
       return value;
     };
-    const x=number("x",0,100,50),y=number("y",0,100,50),zoom=number("zoom",100,300,100);
+    const x=number("x",0,100,50),y=number("y",0,100,50),zoom=number("zoom",25,300,100);
+    const trim=form.get("trim")==="true";
     const original=Buffer.from(await file.arrayBuffer());
-    const source=sharp(original,{limitInputPixels:16_000_000});
-    const {format,width,height,pages}=await source.metadata();
-    if(!width||!height||!["png","jpeg","webp"].includes(format??"")||(pages??1)>1)return reply({error:"Unsupported illustration."},400);
-    const dimension=Math.round(512*zoom/100);
-    const scaled=await source.rotate().resize(dimension,dimension,{fit:"cover",position:"center"}).png().toBuffer();
-    const rendered=await sharp(scaled).extract({left:Math.round((dimension-512)*x/100),top:Math.round((dimension-512)*y/100),
-      width:512,height:512}).png().toBuffer();
+    const rendered=await cropUpmanArtwork(original,x,y,zoom,trim);
     const upman=await prisma.upman.findUnique({where:{slug},select:{id:true,slug:true,name:true,image:true}});
     if(!upman)return reply({error:"Upman unavailable."},404);
-    const fingerprint=createHash("sha256").update(original).update(JSON.stringify([x,y,zoom])).digest("hex");
+    const fingerprint=createHash("sha256").update(original).update(JSON.stringify([x,y,zoom,trim])).digest("hex");
     const confirmation=form.get("confirmation");
     if(typeof confirmation!=="string"){
       const data=Buffer.from(JSON.stringify({user:auth.user.id,upman:upman.id,previous:upman.image,fingerprint,expires:Date.now()+120000})).toString("base64url");

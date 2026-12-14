@@ -119,7 +119,7 @@ export default function AchievementsPanel({ progress, personId, isOwner, achieve
   }, [activeMilestone, close, dismissMilestone, isOpen]);
 
   return (
-    <section className={styles.achievementsSummary} aria-labelledby="achievements-summary-heading">
+    <section className={`${styles.achievementsSummary} ${!showCustomization ? styles.publicAchievements : ""}`} aria-labelledby="achievements-summary-heading">
       <div><p className={styles.eyebrow}>ACHIEVEMENTS</p><h2 id="achievements-summary-heading" className={styles.achievementsTitle}>{progress.summary.unlocked} / {progress.summary.available} unlocked</h2></div>
       <div className={styles.featuredBadges} aria-label="Featured achievements">
         <p>Featured</p>

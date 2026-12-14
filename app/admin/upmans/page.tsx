@@ -43,6 +43,5 @@ export default async function AdminUpmansPage() {
     getActiveEventUpmanConfig(),
   ]);
 
-  return <><header className="admin-heading"><h1>Upmans</h1></header><UpmanManager upmans={upmans} people={people} eventUpmans={eventUpmans} eventConfig={eventConfig}/><section className="admin-panel"><h2>Artwork editor</h2><Artwork/></section></>;
+  return <><header className="admin-heading"><h1>Upmans</h1></header><UpmanManager upmans={upmans} people={people} eventUpmans={eventUpmans} eventConfig={eventConfig}/><section className="admin-panel"><h2>Artwork editor</h2><Artwork upmans={upmans.map(({slug,name})=>({slug,name}))}/></section></>;
 }
-
