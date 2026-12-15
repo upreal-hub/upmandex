@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { cropImageStyle, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
+import { classicVictorySize, cropImageStyle, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
 import { normalize } from "@/lib/garticdle-search";
 import type { Choice, DailyState } from "@/lib/garticdle";
 import { makeResultCard, type CardPlayer, type Result } from "./result-card";
@@ -170,7 +170,7 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
           {result&&game?.answer?<><div className={`${s.victory} ${celebrate?s.celebrate:""}`}>
             <span className={s.sparkles} aria-hidden="true">✦ ✧ ✦</span><h2>Daily Solved!</h2>
             <Portrait oc={game.answer} image={mode==="Pixel" ? game.answer : classicPortrait??null}
-              source={mode==="Pixel" ? pixelSource(game) : undefined}/>
+              source={mode==="Pixel" ? pixelSource(game) : classicPortrait ? picture(classicPortrait)+"&size="+classicVictorySize(classicPortrait.crop) : undefined}/>
             <p>{result.rows.length} {result.rows.length===1?"guess":"guesses"}{game.elapsedMs!=null&&` · ${result.seconds.toFixed(1)} s`}</p>
             <button onClick={()=>play(mode==="Classic"?"Pixel":"Classic")}>Visit {mode==="Classic"?"Pixel":"Classic"} Daily</button>
             <div className={s.clock}>Next Daily <strong>{clock}</strong></div>
