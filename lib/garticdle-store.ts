@@ -57,6 +57,20 @@ export async function getPicture(id: string, admin: boolean, owner?: string) {
   return row && portraitTypes.has(row.pictureType) ? row : null;
 }
 
+// A small permission/version read precedes every public variant lookup.
+export async function publicPictureVersion(id:string) {
+  const [row]=await prisma.$queryRaw<{version:string;pictureType:string}[]>`
+    SELECT encode(sha256(picture),'hex') AS version,"pictureType" FROM "GarticdleOC"
+    WHERE id=${id} AND active AND NOT deleted AND picture IS NOT NULL`;
+  return row&&portraitTypes.has(row.pictureType)?row:null;
+}
+export async function getVersionedPublicPicture(id:string,version:string) {
+  const [row]=await prisma.$queryRaw<{picture:Uint8Array;pictureType:string}[]>`
+    SELECT picture,"pictureType" FROM "GarticdleOC" WHERE id=${id} AND active AND NOT deleted
+    AND picture IS NOT NULL AND encode(sha256(picture),'hex')=${version}`;
+  return row&&portraitTypes.has(row.pictureType)?row:null;
+}
+
 export async function getDaily(date: string, secret: string, practice: boolean) {
   const active = (await listOCs()).filter(oc => oc.active);
   if (practice) return { roster: active, answer: undefined };
