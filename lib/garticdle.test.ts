@@ -4,7 +4,15 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import { compare, dailyAnswer, dailyState, dailyWindow, guessDaily, nextDailyAnswer, readProgress, sealProgress } from "./garticdle";
 import { searchChoices } from "./garticdle-search";
-import { centered, parseClue, parseCrop, type Entry } from "./garticdle-fields";
+import { centered, classicVictorySize, parseClue, parseCrop, type Entry } from "./garticdle-fields";
+
+test("Classic victory keeps enough pixels for zoom and both crop orientations", () => {
+  assert.equal(classicVictorySize(centered), "thumb");
+  assert.equal(classicVictorySize({...centered, zoom: 1.4}), "thumb");
+  assert.equal(classicVictorySize({...centered, zoom: 1.5}), "portrait");
+  for (const ratio of [0.5, 2]) assert.equal(classicVictorySize({...centered, ratio}), "portrait");
+  assert.equal(classicVictorySize(), "portrait");
+});
 
 const roster: Entry[] = [
   { id: "fixture-a", name: "Fixture A", creator: "Example", active: true, clues: {species:["Human"], eyes:["Blue"]}, crop:centered, hasPortrait:false },

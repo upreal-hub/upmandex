@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "upmandex-migration-exports"]
+  "exclude": ["node_modules", "upmandex-migration-exports", ".live-profile-hotfix", "ntent .libadmin-v07-config.ts"]
 }

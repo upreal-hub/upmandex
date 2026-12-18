@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { cropImageStyle, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
+import { classicVictorySize, cropImageStyle, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
 import { normalize } from "@/lib/garticdle-search";
 import type { Choice, DailyState } from "@/lib/garticdle";
 import { makeResultCard, type CardPlayer, type Result } from "./result-card";
@@ -23,7 +23,7 @@ const matchLabels = {different:"Different",partial:"Partial match",exact:"Match"
 const api="/api/garticdle";
 const modeKey = (mode:Mode) => mode==="Classic" ? "classic":"pixel";
 const find = (entry:Choice, query:string) => normalize(entry.name+" "+entry.creator).includes(normalize(query));
-const picture = (entry:Choice) => api+"/picture?id="+encodeURIComponent(entry.id);
+const picture = (entry:Choice, size?:"thumb"|"portrait") => api+"/picture?id="+encodeURIComponent(entry.id)+(size?"&size="+size:"");
 
 async function json<T>(url:string, options?:RequestInit):Promise<T> {
   const response=await fetch(url,options);
@@ -170,7 +170,7 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
           {result&&game?.answer?<><div className={`${s.victory} ${celebrate?s.celebrate:""}`}>
             <span className={s.sparkles} aria-hidden="true">✦ ✧ ✦</span><h2>Daily Solved!</h2>
             <Portrait oc={game.answer} image={mode==="Pixel" ? game.answer : classicPortrait??null}
-              source={mode==="Pixel" ? pixelSource(game) : undefined}/>
+              source={mode==="Pixel" ? pixelSource(game) : undefined} size={classicVictorySize(classicPortrait?.crop)}/>
             <p>{result.rows.length} {result.rows.length===1?"guess":"guesses"}{game.elapsedMs!=null&&` · ${result.seconds.toFixed(1)} s`}</p>
             <button onClick={()=>play(mode==="Classic"?"Pixel":"Classic")}>Visit {mode==="Classic"?"Pixel":"Classic"} Daily</button>
             <div className={s.clock}>Next Daily <strong>{clock}</strong></div>
@@ -223,20 +223,20 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
   </main>;
 }
 
-function PortraitImage({oc,source}:{oc?:Choice;source?:string}) {
+function PortraitImage({oc,source,size="thumb"}:{oc?:Choice;source?:string;size?:"thumb"|"portrait"}) {
   const [failedSource,setFailedSource]=useState<string>();
-  const url=oc?.hasPortrait ? source??picture(oc) : undefined;
+  const url=oc?.hasPortrait ? source??picture(oc,size) : undefined;
   if(!url||!oc?.crop||failedSource===url)return <span className={s.portraitPlaceholder} aria-hidden="true">☁</span>;
   return <span className={s.cropCircle}>
     {/* eslint-disable-next-line @next/next/no-img-element -- same-origin portrait and saved crop */}
-    <img src={url} alt="" style={cropImageStyle(oc.crop)} onError={()=>setFailedSource(url)}/>
+    <img src={url} loading="lazy" decoding="async" alt="" style={cropImageStyle(oc.crop)} onError={()=>setFailedSource(url)}/>
   </span>;
 }
 
-function Portrait({oc,image,source}:{oc:Choice;image?:Choice|null;source?:string}) {
+function Portrait({oc,image,source,size="thumb"}:{oc:Choice;image?:Choice|null;source?:string;size?:"thumb"|"portrait"}) {
   const artwork=image===undefined?oc:image;
   return <figure className={s.portrait}>
-    <PortraitImage oc={artwork??undefined} source={source}/>
+    <PortraitImage oc={artwork??undefined} source={source} size={size}/>
     <figcaption><strong>{oc.name}</strong><small>Created by {oc.creator}</small></figcaption>
   </figure>;
 }

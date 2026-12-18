@@ -47,8 +47,8 @@
 html[data-theme=night] .v30-reference .breach-banner .sky-art{opacity:.42;filter:brightness(.69) hue-rotate(11deg)}
 .v30-reference .sky-section{margin:clamp(48px,9vw,145px) 0}.v30-reference .sky-section>h2,.v30-reference .sky-section>.head h2{color:var(--navy);font-size:clamp(1.8rem,4.6vw,4rem);margin-bottom:18px;text-wrap:balance}
 .v30-reference .sky-heading+.sky-section{margin-top:12px}
-.v30-reference .stream-scene{position:relative;isolation:isolate;min-height:clamp(270px,34vw,470px);display:flex;align-items:center;padding:clamp(24px,6vw,80px);border:1px solid #cceeffab;border-radius:49px 80px 42px 69px;background:linear-gradient(90deg,#10355bec,#13335675 67%,#28456b17),url(/v30/clouds-background.jpg) center 56%/cover;color:#f7fbff;box-shadow:0 20px 55px #22496a40}
-.v30-reference .stream-scene[data-stream=breach]{background-image:linear-gradient(94deg,#281650f0,#67306e98 60%,#92234b30),url(/v30/clouds-background.jpg)}
+.v30-reference .stream-scene{position:relative;isolation:isolate;min-height:clamp(270px,34vw,470px);display:flex;align-items:center;padding:clamp(24px,6vw,80px);border:1px solid #cceeffab;border-radius:49px 80px 42px 69px;background:linear-gradient(90deg,#10355bec,#13335675 67%,#28456b17),url(/v30/clouds-background.webp) center 56%/cover;color:#f7fbff;box-shadow:0 20px 55px #22496a40}
+.v30-reference .stream-scene[data-stream=breach]{background-image:linear-gradient(94deg,#281650f0,#67306e98 60%,#92234b30),url(/v30/clouds-background.webp)}
 .v30-reference .stream-scene-copy{z-index:1;display:grid;justify-items:start;gap:15px;max-width:69%}.v30-reference .stream-scene h2{font-size:clamp(1.95rem,5.3vw,5.1rem)}.v30-reference .stream-scene p{color:#e6f4ff}.v30-reference .stream-scene .pill{color:#173856;background:#e6f6ff}.v30-reference .stream-scene .ann-action{color:#183d62;background:#cbeafa}
 .v30-reference .stream-mascot{position:absolute;right:7%;bottom:13%;max-width:31%;height:72%;object-fit:contain;filter:drop-shadow(0 13px 10px #131c4166);animation:float 7s ease-in-out infinite}
 .v30-reference .stream-cloud{position:absolute;right:-1%;bottom:-12%;width:38%;opacity:.94;z-index:-1}.v30-reference .announcement-ribbon .ann-action{margin-top:10px}
@@ -74,12 +74,12 @@ html[data-theme=night] .v30-reference .breach-banner .sky-art{opacity:.42;filter
 .v30-reference .sky-plaque::before,.v30-reference .sky-plaque::after{content:"";position:absolute;z-index:-1;background:var(--nav-fill);border-radius:50%;width:32%;height:62%;pointer-events:none}
 .v30-reference .sky-plaque::before{left:-5%;top:5%}.v30-reference .sky-plaque::after{right:-6%;bottom:5%}
 .v30-reference .home-stream-v6{width:min(1200px,100%);margin-inline:auto;overflow:clip}
-.v30-reference .home-stream-v6 .stream-cloud{z-index:0}.v30-reference .home-stream-v6[data-stream=live]{background-image:linear-gradient(93deg,#123456ee,#20557297 64%,#8c56a135),url(/v30/clouds-background.jpg)}
+.v30-reference .home-stream-v6 .stream-cloud{z-index:0}.v30-reference .home-stream-v6[data-stream=live]{background-image:linear-gradient(93deg,#123456ee,#20557297 64%,#8c56a135),url(/v30/clouds-background.webp)}
 .v30-reference .home-twitch-logo{position:absolute;z-index:1;right:9%;bottom:12%;width:29%;max-height:76%;object-fit:contain;filter:drop-shadow(0 14px 12px #112c4b90);animation:float 8s ease-in-out infinite}
 .v30-reference .home-stream-v6 .ann-action .uppy-icon{width:24px;height:24px;flex:none}
 .v30-reference .letter-section{width:min(820px,100%);margin:clamp(55px,10vw,145px) auto}
 .v30-reference .upreal-letter{position:relative;color:#173451;padding:clamp(24px,6vw,62px);border:1px solid #a2cde1;border-radius:34px 25px 37px 22px / 26px 33px 28px 34px;background:radial-gradient(ellipse at 85% 0,#e3f4fd,transparent 58%),linear-gradient(150deg,#fffdfa,#e8f4fa);box-shadow:0 20px 42px #204a6740,inset 0 0 0 5px #ffffff74;overflow-wrap:anywhere}
-.v30-reference .upreal-letter::after{content:"";position:absolute;right:18px;top:13px;width:57px;height:45px;opacity:.63;background:url(/v30/upmandex-crest.png) center/contain no-repeat;pointer-events:none;transform:rotate(12deg)}
+.v30-reference .upreal-letter::after{content:"";position:absolute;right:18px;top:13px;width:57px;height:45px;opacity:.63;background:url(/v30/upmandex-crest.webp) center/contain no-repeat;pointer-events:none;transform:rotate(12deg)}
 .v30-reference .letter-meta{display:flex;flex-wrap:wrap;gap:6px 15px;margin-bottom:12px;padding-right:44px;font-size:.81rem;font-weight:780;color:#375a73}
 .v30-reference .upreal-letter h2{color:#18456a;font-size:clamp(1.75rem,4.2vw,3rem);margin-bottom:20px}
 .v30-reference .letter-prose p,.v30-reference .letter-prose div{margin:0 0 .85em;color:inherit}.v30-reference .letter-prose a{color:#145589;text-decoration:underline}.v30-reference .letter-prose img{display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px}
@@ -402,7 +402,7 @@ html[data-theme=night] .v30-reference .breach-rift::before{background:#7272e8a8}
 .v30-reference .wardrobe-doors {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .v30-reference .wardrobe-door {padding:0;min-width:0;color:var(--ink);border:1px solid var(--nav-border);border-radius:34px 14px 25px 14px;overflow:hidden;background:var(--surface-strong);box-shadow:0 6px 0 #7099cb41;transition:transform .2s,box-shadow .2s;text-align:left}
 .v30-reference .wardrobe-door:is(:hover,:focus-visible) {transform:translateY(-3px);box-shadow:0 9px 16px #809ad566}
-.v30-reference .wardrobe-door-art {display:grid;place-items:center;min-height:145px;background:radial-gradient(ellipse,#adbbef78,transparent 76%),url(/v30/cloud4.png) bottom center / 100% auto no-repeat;position:relative}
+.v30-reference .wardrobe-door-art {display:grid;place-items:center;min-height:145px;background:radial-gradient(ellipse,#adbbef78,transparent 76%),url(/v30/cloud4.webp) bottom center / 100% auto no-repeat;position:relative}
 .v30-reference .wardrobe-door-label {display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px}
 .v30-reference .wardrobe-door-label .quest-emblem {width:39px}
 .v30-reference .wardrobe-door-label strong,.v30-reference .wardrobe-door-label small {display:block}
@@ -438,7 +438,7 @@ html[data-theme=night] .v30-reference .breach-rift::before{background:#7272e8a8}
 .v30-reference .wardrobe-item .wardrobe-upman {height:72px}
 .v30-reference .wardrobe-item .wardrobe-background {border-radius:5px 12px}
 .v30-reference .wardrobe-detail {align-self:start;padding:13px;border:1px solid var(--nav-border);border-radius:18px 24px 12px 17px}
-.v30-reference .wardrobe-display {height:clamp(150px,21vw,290px);display:grid;place-items:center;margin-bottom:12px;border-radius:12px 22px;background:radial-gradient(ellipse,#a2b9e971,transparent 70%),url(/v30/cloud4.png) bottom center / 100% auto no-repeat;overflow:hidden}
+.v30-reference .wardrobe-display {height:clamp(150px,21vw,290px);display:grid;place-items:center;margin-bottom:12px;border-radius:12px 22px;background:radial-gradient(ellipse,#a2b9e971,transparent 70%),url(/v30/cloud4.webp) bottom center / 100% auto no-repeat;overflow:hidden}
 .v30-reference .wardrobe-display .wardrobe-upman,.v30-reference .wardrobe-display .wardrobe-glow img {width: min(230px,100%);height:clamp(135px,19vw,250px)}
 .v30-reference .wardrobe-preview.has-settings {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(178px,1fr);gap:14px}
 .v30-reference .wardrobe-preview-actions,.v30-reference .quest-claim-actions {margin-top:14px}
@@ -489,7 +489,7 @@ html[data-theme=night] .v30-reference .wardrobe-hero h1 {text-shadow:0 2px #5772
 .v30-reference .wardrobe-door-label small {overflow-wrap:anywhere}
 .v30-reference .door-background .wardrobe-door-art {width:86%;margin:auto;border-radius:49% 49% 23% 23% / 63% 63% 19% 19%;border:4px double #cbe8ff;box-shadow:0 0 0 3px #7396c875,0 9px 24px #7299ed70;background:#273e70}
 .v30-reference .door-background:hover .wardrobe-door-art {transform:translateY(-5px) scale(1.025);filter:drop-shadow(0 0 13px #bde8ff)}
-.v30-reference .door-represent .wardrobe-door-art {background:url(/v30/base_cloud.png) center 100% / 92% 38% no-repeat}
+.v30-reference .door-represent .wardrobe-door-art {background:url(/v30/base_cloud.webp) center 100% / 92% 38% no-repeat}
 .v30-reference .door-represent .wardrobe-upman {height:88%;align-self:start}
 .v30-reference .door-represent .wardrobe-door-art::after {content:"✧             ✦";position:absolute;inset:18% 0 auto;color:var(--navy);pointer-events:none}
 .v30-reference .door-represent:hover .wardrobe-upman {animation:workshop-drift .8s ease-in-out alternate infinite}
@@ -530,7 +530,7 @@ html[data-theme=night] .v30-reference .wardrobe-hero h1 {text-shadow:0 2px #5772
 .v30-reference .wardrobe-panel[data-kind=Title] .wardrobe-item {background:linear-gradient(150deg,color-mix(in srgb,var(--surface-strong) 72%,#ccad7b),var(--surface-strong));border-color:#bca476}
 .v30-reference .wardrobe-panel[data-kind=Title] .wardrobe-display {height:auto;min-height:180px;padding:20px;background:radial-gradient(ellipse,#a17a6965,transparent 70%)}
 .v30-reference .wardrobe-panel[data-kind=Represent] .wardrobe-item {background:linear-gradient(100deg,color-mix(in srgb,var(--surface-strong) 80%,#7886c9),var(--surface-strong) 14%);border-radius:6px 18px 13px 6px}
-.v30-reference .wardrobe-panel[data-kind=Represent] .wardrobe-upman {height:110px;background:url(/v30/base_cloud.png) center bottom / 80% 34% no-repeat}
+.v30-reference .wardrobe-panel[data-kind=Represent] .wardrobe-upman {height:110px;background:url(/v30/base_cloud.webp) center bottom / 80% 34% no-repeat}
 .v30-reference .wardrobe-panel[data-kind=Represent] .wardrobe-display .wardrobe-upman {height:90%}
 .v30-reference .wardrobe-title {display:grid;gap:4px;justify-items:center;max-width:100%;min-width:0;padding:13px 16px;border:3px double #a9c5e7;border-radius:12px 12px 19px 19px;background:#24344f;color:#e5f4ff;box-shadow:0 5px 13px #3a3b6a48;white-space:normal;overflow-wrap:anywhere}
 .v30-reference .wardrobe-title i {font-style:normal;line-height:1}
@@ -1054,7 +1054,7 @@ html[data-theme=night] .notice-read {color:#aecaff}
 .v30-reference .quest-reward .collectible-title{font-size:.85rem;padding:8px 12px}
 .v30-reference.v30-quest-dialog{width:95vw;height:94dvh;max-height:94dvh}
 .v30-reference .home-v6 .today-new .entry{isolation:isolate;background:transparent;border:0;box-shadow:none}
-.v30-reference .home-v6 .today-new .entry .artwork{background:url(/v30/base_cloud.png) center bottom / 78% 35% no-repeat;padding-bottom:15px}
+.v30-reference .home-v6 .today-new .entry .artwork{background:url(/v30/base_cloud.webp) center bottom / 78% 35% no-repeat;padding-bottom:15px}
 .site-frame:has(.v30-home-shell) .living-sky .ambient-cloud,.site-frame:has(.v30-wardrobe-shell) .living-sky .ambient-cloud{--cloud-soft:color-mix(in srgb,var(--cloud) 62%,transparent);width:clamp(18rem,33vw,44rem);height:clamp(4rem,8vw,9rem)}
 .site-frame:has(.v30-home-shell) .ambient-cloud::before,.site-frame:has(.v30-wardrobe-shell) .ambient-cloud::before{width:53%;height:165%;left:10%}
 .site-frame:has(.v30-home-shell) .ambient-cloud::after,.site-frame:has(.v30-wardrobe-shell) .ambient-cloud::after{width:42%;height:130%;left:48%}

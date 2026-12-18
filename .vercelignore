@@ -1,0 +1,10 @@
+.env*
+backuppassword.txt
+0
+*.tsbuildinfo
+.live-profile-hotfix
+ntent .libadmin-v07-config.ts
+upmandex-migration-exports
+# Untracked local work, kept out so the Preview matches the anniversary commit
+app/garticdle/prototype
+tools/deploy-anniversary-validation.mjs

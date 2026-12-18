@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import { publicUpmanWhere } from "@/lib/upman-visibility";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -57,7 +58,7 @@ export default async function GuidePage({ params }: { params: Promise<{ topic: s
         <span className={styles.portalStars} aria-hidden="true">✧　✦　⋆</span><span className={styles.portalVisual}><Image src={card.image} alt="" width={640} height={300} unoptimized /></span>
         <span className={styles.portalCopy}><small>✦ COMMUNITY WORLD</small><strong>{card.title}</strong><span>{card.text}</span><em>{card.action} ↗ <span className="sr-only">(opens in a new tab)</span></em></span>
       </a> : <section id={card.id} key={card.title} className={styles.card}>{card.image && <Image className={styles.portalImage} src={card.image} alt={`${card.title} site identity`} width={640} height={300} unoptimized />}{card.status && <span className={`${styles.commandStatus} ${styles[card.status]}`}>{card.status === "confirmed" ? "Confirmed" : card.status === "stream-dependent" ? "Stream-dependent" : "Check in chat"}</span>}<h2>✧ {card.title}</h2><p>{card.text}</p>{card.href && (card.external ? <a href={card.href} target="_blank" rel="noopener noreferrer">{card.action} ↗ <span className="sr-only">(opens in a new tab)</span></a> : <Link href={card.href}>{card.action} →</Link>)}</section>)}
-      {stories.map((upman) => <article className={styles.card} key={upman.slug}><Image className={styles.loreImage} src={upman.image} alt={upman.name} width={320} height={200} /><span className={styles.status}>{upman.rarity}</span><h2>{upman.name}</h2><p>Created by {upman.creator}.</p><Link href={`/upmans/${upman.slug}`}>Meet {upman.name} →</Link></article>)}
+      {stories.map((upman) => <article className={styles.card} key={upman.slug}><Image className={styles.loreImage} src={upmanDisplayImage(upman.image)} alt={upman.name} width={512} height={512} /><span className={styles.status}>{upman.rarity}</span><h2>{upman.name}</h2><p>Created by {upman.creator}.</p><Link href={`/upmans/${upman.slug}`}>Meet {upman.name} →</Link></article>)}
     </div>
     <nav className={styles.footer} aria-label="Related destinations"><Link className={styles.action} href="/upmans">Explore the Dex →</Link><Link className={styles.action} href="/community">Meet the community →</Link></nav>
   </main>;

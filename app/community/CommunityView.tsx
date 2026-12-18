@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -281,7 +282,7 @@ function CommunityHighlight({ title, upman, empty }: { title: string; upman: Com
     <p>{title}</p>
     {upman ? (
       <Link href={`/upmans/${upman.slug}`} className={`${styles.highlightLink} ${rarityClass(upman.rarity)}`}>
-        <span className={styles.highlightArtwork}><Image src={upman.image} alt={upman.name} width={140} height={120} sizes="(max-width: 620px) 34vw, 8rem" /></span>
+        <span className={styles.highlightArtwork}><Image src={upmanDisplayImage(upman.image)} alt={upman.name} width={512} height={512} sizes="(max-width: 620px) 34vw, 8rem" /></span>
         <span><small>{getUpmanRarityLabel(upman.rarity)}</small><strong>{upman.name}</strong><em>{upman.ownerCount} {upman.ownerCount === 1 ? "owner" : "owners"}</em></span>
       </Link>
     ) : <span className={styles.highlightEmpty}>{empty}</span>}
@@ -295,7 +296,7 @@ function CommunityDexCard({ upman }: { upman: CommunityUpman }) {
 
   return (
     <Link href={`/upmans/${upman.slug}`} className={`${styles.dexCard} ${rarityClass(upman.rarity)}`} aria-label={`View ${upman.name}, ${getUpmanRarityLabel(upman.rarity)}, ${upman.ownerCount} ${upman.ownerCount === 1 ? "owner" : "owners"}`}>
-      <span className={styles.dexArtwork}><CommunityArtwork src={upman.image} name={upman.name} /></span>
+      <span className={styles.dexArtwork}><CommunityArtwork src={upmanDisplayImage(upman.image)} name={upman.name} /></span>
       <span className={styles.dexInfo}><small className={`${styles.dexRarity} ${upman.rarity === "Secret" ? "rarity-secret" : upman.rarity === "Event" ? "rarity-event" : ""}`}>{getUpmanRarityLabel(upman.rarity)}</small><strong>{upman.name}</strong><em>{upman.ownerCount} {upman.ownerCount === 1 ? "owner" : "owners"}</em></span>
     </Link>
   );

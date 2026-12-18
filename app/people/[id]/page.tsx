@@ -1,3 +1,4 @@
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import { QuestGlow, QuestTitle, LegacyGlow } from "@/components/V30Artwork";
 import Image from "next/image";
 import Link from "next/link";
@@ -73,11 +74,11 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
   if (!person) notFound();
 
-  const achievementProgress = await getAchievementProgress(id);
   const twitchUserId = (await auth())?.user?.twitchUserId;
   const currentUser = twitchUserId ? await prisma.user.findUnique({ where: { twitchUserId }, select: { id: true } }) : null;
   const isOwner = Boolean(currentUser && person.userId === currentUser.id);
   if (!person.isPublic && !isOwner) notFound();
+  const achievementProgress = await getAchievementProgress(id);
   const personalBackgroundsAvailable = isOwner && await isPersonalProfileBackgroundSchemaAvailable();
   let customAssets: Array<{ id: string; type: "BACKGROUND" | "BANNER"; name: string; image: string; ownerUserId?: string | null }> = [];
   if (isOwner) {
@@ -95,11 +96,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     }
   }
   const collectionWhere = person.userId ? collectionUpmanWhere(person.userId, isOwner) : null;
-  const [skyTotal, skyOwned, skyLatest] = person.userId && collectionWhere ? await Promise.all([
-    prisma.upman.count({ where: collectionWhere }),
-    prisma.inventory.count({ where: { userId: person.userId, upman: collectionWhere } }),
-    prisma.inventory.findFirst({ where: { userId: person.userId, upman: collectionWhere }, orderBy: [{ obtainedAt: "desc" }, { id: "desc" }], select: { upman: { select: { name: true, slug: true } } } }),
-  ]) : [0, 0, null];
+  const skyLatest = person.userId && collectionWhere ? await prisma.inventory.findFirst({ where: { userId: person.userId, upman: collectionWhere }, orderBy: [{ obtainedAt: "desc" }, { id: "desc" }], select: { upman: { select: { name: true, slug: true } } } }) : null;
   const unlockedAchievements = achievementProgress?.families.flatMap((family) => family.milestones.map((milestone) => ({ key: milestone.key, family: family.key, name: family.name, label: milestone.label, category: family.category, unlocked: milestone.isUnlocked, trackable: milestone.trackable, current: milestone.displayCurrent, target: milestone.displayTarget, cosmetic: {
     title: getAchievementCosmetic(milestone.key, "title"),
     background: getAchievementCosmetic(milestone.key, "background"),
@@ -118,6 +115,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     prisma.upman.groupBy({by:["rarity"],where:collectionWhere,_count:{_all:true}}),
     prisma.upman.groupBy({by:["rarity"],where:{...collectionWhere,inventory:{some:{userId:person.userId}}},_count:{_all:true}}),
   ]):[[],[]];
+  const skyTotal=rarityTotals.reduce((sum,row)=>sum+row._count._all,0);
+  const skyOwned=rarityOwned.reduce((sum,row)=>sum+row._count._all,0);
   const appearance=normalizeAppearance(person.appearance);
   const quest=await resolveQuestAppearance(person.id,appearance);
   const eligible=[...person.representedUpmans,...person.createdUpmans].filter(u=>u.rarity!=="Secret");
@@ -131,7 +130,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           {person.user?.twitchLogin&&<a className="member-twitch" href={`https://www.twitch.tv/${encodeURIComponent(person.user.twitchLogin)}`}>@{person.user.twitchLogin}</a>}
           <div className="member-actions"><PersonHeroLinks personName={person.displayName} links={person.links}/>{isOwner&&<Link className="button wardrobe-secondary" href={`/people/${person.id}?customize=1`}>Customize Profile</Link>}</div>
         </div>
-        {selectedRepresentation&&<figure className="member-represented"><div className="wardrobe-profile-avatar">{quest.glow?<QuestGlow item={quest.glow}/>:accent&&<LegacyGlow styleKey={accent.styleKey} label={accent.label}/>}<Image className="avatar" src={selectedRepresentation.image} alt="" width={280} height={310} /></div><figcaption>{selectedRepresentation.name}</figcaption></figure>}
+        {selectedRepresentation&&<figure className="member-represented"><div className="wardrobe-profile-avatar">{quest.glow?<QuestGlow item={quest.glow}/>:accent&&<LegacyGlow styleKey={accent.styleKey} label={accent.label}/>}<Image className="avatar" src={upmanDisplayImage(selectedRepresentation.image,"portrait")} alt="" width={512} height={512} priority /></div><figcaption>{selectedRepresentation.name}</figcaption></figure>}
       </header>
       {(customBanner||banner)&&<div className={`${styles.header} ${styles.publicBanner}`} data-banner={customBanner?"custom":banner?.styleKey??"default"}>{customBanner?<div className={styles.customProfileBanner}><Image src={customBanner.image} alt="" fill sizes="100vw" className={styles.customProfileImage}/></div>:<div className={styles.headerBanner}/>}</div>}
       <div className="member-progress-layout">
@@ -143,10 +142,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         <section className="member-panel member-quest-panel"><h2>Achievements</h2>{person.isPublic&&<PublicQuestProgress profileId={person.id}/>}{achievementProgress && <AchievementsPanel progress={achievementProgress} personId={person.id} isOwner={isOwner} achievements={unlockedAchievements} featuredAchievements={featured} identity={{ displayName: person.displayName, avatar: person.user?.avatar ?? null, twitchLogin: person.user?.twitchLogin ?? null }} loadout={{ equippedTitleAchievementKey: person.equippedTitleAchievementKey, equippedBackgroundAchievementKey: person.equippedBackgroundAchievementKey, equippedBannerAchievementKey: person.equippedBannerAchievementKey, equippedAccentAchievementKey: person.equippedAccentAchievementKey, equippedCustomBackgroundId: person.equippedCustomBackgroundId, equippedCustomBannerId: person.equippedCustomBannerId }} showCustomization={false} />}        </section>
       </div>
       {Boolean(person.createdUpmans.length||person.artworks.length||person.projects.length||isOwner)&&<section id="person-creations" className="member-panel member-creative"><h2>Creative Space</h2>
-        {person.createdUpmans.length>0&&<><h3>Created Upmans · {person.createdUpmans.length} published</h3><div className="member-gallery member-works">{person.createdUpmans.map(u=><Link href={`/upmans/${u.slug}`} className="member-artwork" key={u.slug}><Image src={u.image} alt="" width={150} height={150}/><strong>{u.name}</strong><small>{u.rarity}</small></Link>)}</div></>}
+        {person.createdUpmans.length>0&&<><h3>Created Upmans · {person.createdUpmans.length} published</h3><div className="member-gallery member-works">{person.createdUpmans.map(u=><Link href={`/upmans/${u.slug}`} className="member-artwork" key={u.slug}><Image src={upmanDisplayImage(u.image)} alt="" width={512} height={512}/><strong>{u.name}</strong><small>{u.rarity}</small></Link>)}</div></>}
         <PersonArtPreview personId={person.id} personName={person.displayName} artworks={person.artworks} isOwner={isOwner}/><PersonProjects personId={person.id} projects={person.projects} isOwner={isOwner}/>
       </section>}
-      {person.representedUpmans.length>1&&<section className="member-panel"><h2>Represented Upmans</h2><div className="member-gallery">{person.representedUpmans.slice(1).map(u=><Link className="member-artwork" href={`/upmans/${u.slug}`} key={u.slug}><Image src={u.image} alt="" width={150} height={150}/><strong>{u.name}</strong></Link>)}</div></section>}
+      {person.representedUpmans.length>1&&<section className="member-panel"><h2>Represented Upmans</h2><div className="member-gallery">{person.representedUpmans.slice(1).map(u=><Link className="member-artwork" href={`/upmans/${u.slug}`} key={u.slug}><Image src={upmanDisplayImage(u.image)} alt="" width={512} height={512}/><strong>{u.name}</strong></Link>)}</div></section>}
     </div>
   </main></div>;
   const startCustomizing = (await searchParams).customize === "1";

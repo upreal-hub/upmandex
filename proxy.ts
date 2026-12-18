@@ -110,9 +110,19 @@ export async function proxy(request: NextRequest) {
     }
     return privateProxy(new URL("/waiting", request.url))(request, { params: Promise.resolve({}) });
   }
+  if (request.method === "GET" && path === "/api/garticdle/picture") return NextResponse.next();
+  // Resized art routes set their own Cache-Control (no-store for protected art, revalidated otherwise).
+  if ((request.method === "GET" || request.method === "HEAD") && /^\/api\/(?:upman-art|submission-media)\/[^/]+$/.test(path) &&
+      request.nextUrl.searchParams.has("size")) return NextResponse.next();
   const headers = { "Cache-Control": "private, no-store" };
   if ((request.method === "GET" || request.method === "HEAD") && request.nextUrl.pathname === "/waiting") {
     return NextResponse.redirect(new URL("/", request.url), { headers });
   }
   return NextResponse.next({ headers });
 }
+
+// Site decorations hold no player or protected art; they skip the proxy and are cached by next.config headers.
+// /upmans/* art stays matched: its access checks live above.
+export const config = {
+  matcher: ["/((?!_next/static/|v30/|worlds/|cloud-decorations/|garticdle/share-background\\.webp$|favicon\\.ico$).*)"],
+};

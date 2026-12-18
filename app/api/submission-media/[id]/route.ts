@@ -1,3 +1,4 @@
+import { imageVariant } from "@/lib/image-variants";
 import { get } from "@vercel/blob";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -39,5 +40,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return blob?.statusCode === 200 ? { stream: blob.stream } : null;
   },
   readLegacyPublic: url => fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) }),
-  }, stream);
+  }, stream, imageVariant(url.searchParams.get("size")), request.headers.get("if-none-match"));
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -134,7 +135,7 @@ export default function CollectionGallery({ upmans, ownedCount, viewerName }: Pr
 function CollectionEntryCard({ upman }: { upman: CollectionEntry }) {
   const className = `${styles.entry} ${rarityClassNames[upman.rarity]} ${upman.owned ? "" : styles.missing}`;
   const content = <>
-    <div className={styles.artwork}><Image src={upman.image} alt={upman.name} width={320} height={300} sizes="(max-width: 620px) 45vw, (max-width: 900px) 30vw, 22vw" /></div>
+    <div className={styles.artwork}><Image src={upmanDisplayImage(upman.image)} alt={upman.name} width={512} height={512} sizes="(max-width: 620px) 45vw, (max-width: 900px) 30vw, 22vw" /></div>
     <div className={styles.info}>
       <span className={`${styles.rarity} ${upman.rarity === "Secret" ? "rarity-secret" : upman.rarity === "Event" ? "rarity-event" : ""}`}>{getUpmanRarityLabel(upman.rarity)}</span>
       <h2>{upman.name}</h2>

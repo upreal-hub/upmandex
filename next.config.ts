@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  outputFileTracingIncludes: { "/api/upman-art/*": ["./private/upman-art/garticupman.png"], "/api/admin/workspace/artwork": ["./public/upmans/*", "./private/upman-art/garticupman.png"] },
+  async headers() {
+    // Decorations only (no player art); filenames are not hashed, so revalidate daily.
+    const cache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+    return ["/v30/:file*", "/worlds/:file*", "/cloud-decorations/:file*", "/garticdle/share-background.webp"].map(source => ({ source, headers: cache }));
+  },
+  outputFileTracingIncludes: { "/api/upman-art/*": ["./private/upman-art/garticupman.png", "./public/upmans/*"], "/api/admin/workspace/artwork": ["./public/upmans/*", "./private/upman-art/garticupman.png"] },
   images: {
     // Authenticated media must be requested by the browser with its session,
     // never fetched without cookies or retained in the shared image optimizer cache.

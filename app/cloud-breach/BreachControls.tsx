@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import Link from "next/link";
 import { CapsuleArtwork } from "@/components/UpmandexGallery";
 
@@ -87,7 +88,7 @@ export default function BreachControls({ initialStatus, initialBalance, personId
       <p className="breach-status" role="status">{message||"Unused pulls stay in your reserve."}</p>
       <button className="button wardrobe-secondary" disabled={busy} onClick={()=>void submit()}>Refresh status</button>
     </section>
-    {pulls.length>0&&<section className="breach-results"><h2>Your discoveries</h2><div className="breach-result-grid">{pulls.map((pull,index)=><article className={`breach-result tier-${pull.upman?.rarity.toLowerCase()??"common"}`} key={index}>{pull.upman&&<Link href={`/upmans/${pull.upman.slug}`}><Image src={pull.upman.image} alt="" width={120} height={120}/><strong>{pull.upman.name}</strong></Link>}<span>{pull.result==="NEW"?"New":"Duplicate"}</span></article>)}</div></section>}
+    {pulls.length>0&&<section className="breach-results"><h2>Your discoveries</h2><div className="breach-result-grid">{pulls.map((pull,index)=><article className={`breach-result tier-${pull.upman?.rarity.toLowerCase()??"common"}`} key={index}>{pull.upman&&<Link href={`/upmans/${pull.upman.slug}`}><Image src={upmanDisplayImage(pull.upman.image)} alt="" width={512} height={512}/><strong>{pull.upman.name}</strong></Link>}<span>{pull.result==="NEW"?"New":"Duplicate"}</span></article>)}</div></section>}
     <section className="breach-guide" aria-label="How Cloud Breaches work"><ol>{[["☁","Earn Pull Capsules","Earn capsules through community activities and rewards."],["✦","Wait for a Cloud Breach","Cloud Breaches open when Upreal goes live."],["✧","Discover new Upmans","Use your available pulls to expand your collection."]].map(([glyph,title,copy])=><li key={title}><span className="quest-emblem">{glyph}</span><h2>{title}</h2><p>{copy}</p></li>)}</ol><Link href="/quest-journal" className="button anniversary-action">How to earn Pull Capsules?</Link></section>
   </div>;
 }

@@ -112,7 +112,7 @@ export default function Navbar({breach}: {breach:string}) {
     <nav ref={navRef} className="v30-reference v30-navigation" aria-label="Primary navigation" onPointerLeave={(event) => { if (event.pointerType === "mouse") leaveMenu(); }} onPointerEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current); }}>
       <div className="hotbar site-nav-bar" data-breach={breach==="open"?"open":"closed"}>
         <Link href="/" className="brand brand-mark" aria-label="UPMANDEX home" onClick={closeNavigation}>
-          <Image src="/v30/upmandex-crest.png" alt="" aria-hidden="true" width={44} height={44} priority /><span className="brand-wordmark">UPMANDEX</span>
+          <Image src="/v30/upmandex-crest.webp" alt="" aria-hidden="true" width={44} height={44} priority /><span className="brand-wordmark">UPMANDEX</span>
         </Link>
         <div className="destinations">
           {([["Upmans","/upmans"],["Garticdle","/garticdle"],["Customize Profile","/profile?view=customize"],["Stream","/stream"]] as const)

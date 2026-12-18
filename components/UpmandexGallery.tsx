@@ -1,5 +1,6 @@
 "use client";
 
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -25,9 +26,9 @@ const scopes = ["All Upmans", "Collected", "Missing"] as const;
 export function CapsuleArtwork() {
   return <div className="pack-capsule" aria-hidden="true">
     <div className="pack-shell pack-shell-top" /><div className="pack-shell pack-shell-bottom" />
-    <i className="pack-seam" /><Image className="pack-cloud" src="/v30/two_month_cloud.png" alt="" width={96} height={96} />
+    <i className="pack-seam" /><Image className="pack-cloud" src="/v30/two_month_cloud.webp" alt="" width={96} height={96} />
     <span className="pack-sparks">✧ · ✦</span>
-    <div className="pack-burst"><Image src="/v30/cloud1.png" className="sky-art" alt="" width={160} height={96} /><Image src="/v30/cloud4.png" className="sky-art" alt="" width={160} height={96} /><span>✦ · ✧ · ✦</span></div>
+    <div className="pack-burst"><Image src="/v30/cloud1.webp" className="sky-art" alt="" width={160} height={160} /><Image src="/v30/cloud4.webp" className="sky-art" alt="" width={160} height={160} /><span>✦ · ✧ · ✦</span></div>
   </div>;
 }
 function Credit({identity}: {identity: Identity}) {
@@ -49,12 +50,12 @@ export default function UpmandexGallery({ upmans, collection, balance, breach }:
   const tools = [["Statistics","◈",""],["Leaderboards","♛","/community/leaderboards"],["Achievements","✪","/quest-journal"],["Pull Chances","✧","/guides/collect#rarities"],["Top Creators","✎","/community/creators"],["Cloud Members","☁","/community/members"],["How to Collect","?","/guides/collect"]];
   return <div className="dex-archives">
     <header className="dex-v10-hero">
-      <Image src="/v30/cloud1.png" className="sky-art dex-hero-cloud" alt="" width={375} height={220} />
+      <Image src="/v30/cloud1.webp" className="sky-art dex-hero-cloud" alt="" width={375} height={375} priority />
       <div><h1>THE UPMANDEX</h1><p className="dex-tagline">Cloud World Archives</p><p>Every Upman has a story. Discover the little inhabitants of Cloud World and the artists behind them.</p></div><i aria-hidden="true">✦ · ✧</i>
     </header>
     <h2 className="archive-zone-title">Personal Progress</h2>
     <section className="archive-overview" aria-label="Collection and Pull Capsules">
-      <Link href="/my-collection" className="archive-panel"><Image src="/v30/upmandex-crest.png" alt="" width={112} height={80} /><div><h2>My Collection</h2>
+      <Link href="/my-collection" className="archive-panel"><Image src="/v30/upmandex-crest.webp" alt="" width={112} height={112} /><div><h2>My Collection</h2>
         {collection ? <><p><strong>{collection.ownedCount}</strong> / {collection.totalCount} Upmans · {collection.totalCount ? Math.round(collection.ownedCount/collection.totalCount*100) : 0}%</p><progress value={collection.ownedCount} max={Math.max(1,collection.totalCount)} aria-label="My Collection" /></> : <p>Connect with Twitch to see your collection.</p>}
       </div></Link>
       <Link className="archive-panel archive-packs" href="/cloud-breach"><div className="archive-capsule"><CapsuleArtwork /></div><div><h2>Pull Capsules</h2>
@@ -79,7 +80,7 @@ export default function UpmandexGallery({ upmans, collection, balance, breach }:
     <section className="dex-catalogue v4-catalogue dex-v10-catalogue" aria-label="Upman catalogue">
       <p id="count" aria-live="polite">{filtered.length} of {upmans.length} Upmans</p>
       <div className="dex-gallery">{filtered.map(u=><article key={u.slug} className={`entry dex-horizontal tier-${u.rarity.toLowerCase()}`} data-owned={collection?String(u.owned):"guest"}>
-        <div className="artwork"><Link className="archive-art-link" href={`/upmans/${u.slug}`}><Image src={u.image} alt={u.name} width={200} height={160} sizes="(max-width:530px) 40vw, 170px" /></Link></div>
+        <div className="artwork"><Link className="archive-art-link" href={`/upmans/${u.slug}`}><Image src={upmanDisplayImage(u.image)} alt={u.name} width={512} height={512} sizes="(max-width:530px) 40vw, 170px" /></Link></div>
         <div className="dex-horizontal-info"><div className="dex-card-flags"><span className="rarity">{u.rarity}</span>{collection&&<span className={`dex-ownership ${u.owned?"owned-v10":""}`}>{u.owned?"✓ Collected":"Missing"}</span>}</div>
           <h2><Link href={`/upmans/${u.slug}`}>{u.name}</Link></h2>
           <div className="dex-card-meta"><span>Created by</span><Credit identity={{name:u.creator, avatar:u.creatorAvatar, href:u.creatorHref}} /></div>

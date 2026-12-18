@@ -25,6 +25,13 @@ export function parseCrop(value: unknown): Crop {
     typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   return { x: clamp(crop.x,-200,200,0), y: clamp(crop.y,-200,200,0), zoom: clamp(crop.zoom,1,5,1), ratio: clamp(crop.ratio,.03,34,1) };
 }
+// Classic victory uses an 11rem circle. Budget 2x at 16px/rem on the full image's long edge.
+export function classicVictorySize(crop?: Crop) {
+  if (!crop) return "portrait";
+  const longEdge = 176 * 2 * crop.zoom * Math.max(crop.ratio, 1 / crop.ratio);
+  return longEdge <= 512 ? "thumb" : "portrait";
+}
+
 export function cropImageStyle(crop: Crop) {
   return {
     width: (Math.max(1,crop.ratio) * crop.zoom * 100) + "%",

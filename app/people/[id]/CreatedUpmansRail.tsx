@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { upmanDisplayImage } from "@/lib/upman-display-image";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -54,7 +55,7 @@ export default function CreatedUpmansRail({ upmans }: { upmans: CreatedUpman[] }
 function CreatedUpmanCard({ upman }: { upman: CreatedUpman }) {
   return (
     <Link href={`/upmans/${upman.slug}`} className={`${styles.upmanCard} ${styles.createdCard} ${rarityClassNames[upman.rarity] ?? styles.common}`} aria-label={`View ${upman.name}, ${upman.rarity}`}>
-      <span className={styles.cardArt}><Image src={upman.image} alt={upman.name} width={300} height={260} sizes="(max-width: 640px) 46vw, (max-width: 1040px) 30vw, 12rem" /></span>
+      <span className={styles.cardArt}><Image src={upmanDisplayImage(upman.image)} alt={upman.name} width={512} height={512} sizes="(max-width: 640px) 46vw, (max-width: 1040px) 30vw, 12rem" /></span>
       <span className={styles.cardInfo}><span>{upman.rarity}</span><strong>{upman.name}</strong></span>
     </Link>
   );
