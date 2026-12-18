@@ -19,7 +19,8 @@ function output(current: NonNullable<Awaited<ReturnType<typeof load>>>, request:
   const {day,run,window,identity} = current;
   const result = NextResponse.json({
     ...window, choices:day.active.map(publicChoice), attempts:run?.guesses ?? [],
-    answer:run?.wonAt && day.target ? choice(day.target) : null,
+    // Current entry (crop and row version) for the solved card; the stored daily snapshot may be older.
+    answer:run?.wonAt && day.target ? choice(day.active.find(oc=>oc.id===day.target!.id) ?? day.target) : null,
     paused:day.paused, elapsedMs:run?.elapsedMs ?? null, hasImage:!!day.target,
   },{headers});
   return attachPixelGuest(result,request,identity.token);

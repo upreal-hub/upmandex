@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
-import { cachedImageVariant, imageVariant, optimizeImage } from "./image-variants";
+import { cachedImageVariant, imageVariant, optimizeImage, revalidatedImage } from "./image-variants";
+import { portraitUrl } from "./garticdle-fields";
 import { upmanDisplayImage } from "./upman-display-image";
 import { submissionMediaResponse } from "./submission-media-response";
 
@@ -22,6 +23,9 @@ test("variants preserve aspect, transparent pixels and original file; concurrent
 });
 test("site-only variants use exact application URLs, without modifying originals or OBS query strings",()=>{
   assert.equal(upmanDisplayImage("/upmans/normalupman.png"),"/api/upman-art/normalupman.png?size=thumb");
+  process.env.UPMAN_ART_VERSION="abc123";
+  assert.equal(upmanDisplayImage("/upmans/normalupman.png"),"/api/upman-art/normalupman.png?size=thumb&v=abc123");
+  delete process.env.UPMAN_ART_VERSION;
   assert.equal(upmanDisplayImage("/api/submission-media/abc"),"/api/submission-media/abc?size=thumb");
   assert.equal(upmanDisplayImage("/api/submission-media/abc?stream=1"),"/api/submission-media/abc?stream=1");
   assert.equal(upmanDisplayImage("https://example.test/upmans/x.png"),"https://example.test/upmans/x.png");
@@ -34,7 +38,7 @@ test("submission variant cannot survive revocation, and stream contract stays or
     readPrivate:async()=>{reads++;return {stream:new Response(new Uint8Array(source)).body!}},readLegacyPublic:async()=>new Response(null,{status:404})};
   const result=await submissionMediaResponse("fixture",deps,false,"thumb");
   assert.equal(result.status,200);assert.equal((await sharp(Buffer.from(await result.arrayBuffer())).metadata()).width,512);
-  assert.equal(result.headers.get("cache-control"),"private, no-cache");
+  assert.equal(result.headers.get("cache-control"),"private, max-age=31536000, immutable");
   assert.equal((await submissionMediaResponse("fixture",deps,false,"thumb",result.headers.get("etag"))).status,304);
   access.approvedPublic=false;
   assert.equal((await submissionMediaResponse("fixture",deps,false,"thumb")).status,404);assert.equal(reads,2);
@@ -42,4 +46,11 @@ test("submission variant cannot survive revocation, and stream contract stays or
   assert.equal((await submissionMediaResponse("fixture",deps,false,"thumb")).status,404);assert.equal(reads,2);
   const obs=await submissionMediaResponse("fixture",deps,true,"thumb");
   assert.deepEqual(Buffer.from(await obs.arrayBuffer()),source);
+});
+test("only content-versioned public art is kept by the browser",()=>{
+  const value={bytes:new Uint8Array([1,2,3]),type:"image/webp"};
+  assert.equal(revalidatedImage(value,null).headers.get("cache-control"),"private, no-cache");
+  assert.equal(revalidatedImage(value,null,false,true).headers.get("cache-control"),"private, max-age=31536000, immutable");
+  assert.equal(portraitUrl({id:"a b",rev:"42"},"thumb"),"/api/garticdle/picture?id=a%20b&size=thumb&v=42");
+  assert.equal(portraitUrl({id:"a",rev:"42"}),"/api/garticdle/picture?id=a");
 });

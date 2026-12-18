@@ -11,10 +11,11 @@ import { isClassicCollectionUpman } from "@/lib/classic-collection";
 
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const response=(value:{bytes:Uint8Array;type:string},head=false)=>new Response(head?null:new Uint8Array(value.bytes),{headers:{...headers,"Content-Type":value.type,"Content-Length":String(value.bytes.length)}});
-async function respond(file:string,head=false,stream=false,variant:ImageVariant|null=null,ifNoneMatch:string|null=null,src:string|null=null) {
+async function respond(file:string,head=false,stream=false,variant:ImageVariant|null=null,ifNoneMatch:string|null=null,src:string|null=null,version:string|null=null) {
   try {
     // Public art is revalidated by the browser; protected or private-site art is never retained.
-    const send=(value:{bytes:Uint8Array;type:string},shared:boolean)=>shared?revalidatedImage(value,ifNoneMatch,head):response(value,head);
+    // immutable: the URL itself names the content (random-suffix Blob, revision hash, or this build's art version).
+    const send=(value:{bytes:Uint8Array;type:string},shared:boolean,immutable=false)=>shared?revalidatedImage(value,ifNoneMatch,head,immutable):response(value,head);
     if(file==="blob"&&variant&&src){
       let url:URL;try{url=new URL(src);}catch{return new Response(null,{status:404,headers});}
       if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash||
@@ -36,7 +37,7 @@ async function respond(file:string,head=false,stream=false,variant:ImageVariant|
         return optimizeImage({bytes,type:source.headers.get("content-type")?.startsWith("image/")?source.headers.get("content-type")!:"image/png"},variant);
       };
       const value=protectedArt?await load():await cachedImageVariant("blob-upman:"+src+":"+variant,load);
-      return value?send(value,!protectedArt&&!restricted):new Response(null,{status:404,headers});
+      return value?send(value,!protectedArt&&!restricted,true):new Response(null,{status:404,headers});
     }
     if (/^revision-[a-f0-9]{64}$/.test(file)) {
       const image="/api/upman-art/"+file;
@@ -57,7 +58,7 @@ async function respond(file:string,head=false,stream=false,variant:ImageVariant|
         return variant?optimizeImage(value,variant):value;
       };
       const value=variant&&!protectedArt?await cachedImageVariant("upman-revision:"+file+":"+variant,load):await load();
-      return value?send(value,!protectedArt&&!restricted):new Response(null,{status:404,headers});
+      return value?send(value,!protectedArt&&!restricted,true):new Response(null,{status:404,headers});
     }
     if(variant&&file!==managedArtFile&&/^[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp)$/.test(file)){
       const image="/upmans/"+file;
@@ -75,7 +76,7 @@ async function respond(file:string,head=false,stream=false,variant:ImageVariant|
         return optimizeImage({bytes,type:file.endsWith(".webp")?"image/webp":/\.jpe?g$/i.test(file)?"image/jpeg":"image/png"},variant);
       };
       const value=protectedArt?await load():await cachedImageVariant("static-upman:"+file+":"+variant,load);
-      return value?send(value,!protectedArt&&!restricted):new Response(null,{status:404,headers});
+      return value?send(value,!protectedArt&&!restricted,!!version&&version===process.env.UPMAN_ART_VERSION):new Response(null,{status:404,headers});
     }
     if(file!==managedArtFile)return new Response(null,{status:404,headers});
     const session=await auth();
@@ -86,8 +87,8 @@ async function respond(file:string,head=false,stream=false,variant:ImageVariant|
 }
 
 export async function GET(request:Request,{params}:{params:Promise<{file:string}>}) {
-  const url=new URL(request.url);return respond((await params).file,false,url.search==="?stream=1",imageVariant(url.searchParams.get("size")),request.headers.get("if-none-match"),url.searchParams.get("src"));
+  const url=new URL(request.url);return respond((await params).file,false,url.search==="?stream=1",imageVariant(url.searchParams.get("size")),request.headers.get("if-none-match"),url.searchParams.get("src"),url.searchParams.get("v"));
 }
 export async function HEAD(request:Request,{params}:{params:Promise<{file:string}>}) {
-  const url=new URL(request.url);return respond((await params).file,true,url.search==="?stream=1",imageVariant(url.searchParams.get("size")),request.headers.get("if-none-match"),url.searchParams.get("src"));
+  const url=new URL(request.url);return respond((await params).file,true,url.search==="?stream=1",imageVariant(url.searchParams.get("size")),request.headers.get("if-none-match"),url.searchParams.get("src"),url.searchParams.get("v"));
 }

@@ -12,7 +12,7 @@ type OCInput = { name:string; creator:string; active:boolean; clues:Clues; crop:
 
 export async function listOCs(owner?: string) {
   return prisma.$queryRaw<Entry[]>`
-    SELECT id, name, creator, active, clues, crop, ("picture" IS NOT NULL) AS "hasPortrait"
+    SELECT id, name, creator, active, clues, crop, ("picture" IS NOT NULL) AS "hasPortrait", xmin::text AS rev
     FROM "GarticdleOC" WHERE NOT deleted AND (${owner ?? null}::text IS NULL OR "submittedBy"=${owner ?? null}) ORDER BY name, creator, id`;
 }
 
@@ -59,8 +59,8 @@ export async function getPicture(id: string, admin: boolean, owner?: string) {
 
 // A small permission/version read precedes every public variant lookup.
 export async function publicPictureVersion(id:string) {
-  const [row]=await prisma.$queryRaw<{version:string;pictureType:string}[]>`
-    SELECT encode(sha256(picture),'hex') AS version,"pictureType" FROM "GarticdleOC"
+  const [row]=await prisma.$queryRaw<{version:string;rev:string;pictureType:string}[]>`
+    SELECT encode(sha256(picture),'hex') AS version,xmin::text AS rev,"pictureType" FROM "GarticdleOC"
     WHERE id=${id} AND active AND NOT deleted AND picture IS NOT NULL`;
   return row&&portraitTypes.has(row.pictureType)?row:null;
 }

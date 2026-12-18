@@ -48,11 +48,12 @@ export async function cachedImageVariant(key:string,load:()=>Promise<OptimizedIm
   return task;
 }
 
-// Browser-only, always revalidated: a later Secret/private change takes effect on the next request,
-// while unchanged art costs a 304 instead of the full image.
-export function revalidatedImage(value:OptimizedImage,ifNoneMatch:string|null,head=false){
+// Browser-only (never a shared CDN copy). Content-versioned URLs are kept for a year; anything else is
+// revalidated, so a later Secret/private change takes effect on the next request and unchanged art costs a 304.
+export const immutableCache="private, max-age=31536000, immutable";
+export function revalidatedImage(value:OptimizedImage,ifNoneMatch:string|null,head=false,immutable=false){
   const etag='"'+createHash("sha256").update(value.bytes).digest("base64url").slice(0,32)+'"';
-  const headers={"Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff","Content-Type":value.type,ETag:etag};
+  const headers={"Cache-Control":immutable?immutableCache:"private, no-cache","X-Content-Type-Options":"nosniff","Content-Type":value.type,ETag:etag};
   if(ifNoneMatch===etag)return new Response(null,{status:304,headers});
   return new Response(head?null:new Uint8Array(value.bytes),{headers:{...headers,"Content-Length":String(value.bytes.length)}});
 }

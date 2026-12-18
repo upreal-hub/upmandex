@@ -4,7 +4,7 @@ import { normalize } from "./garticdle-search";
 
 export const categories = ["creator", ...fieldKeys] as const;
 export type Character = Entry;
-export type Choice = Pick<Character, "id" | "name" | "creator"> & { crop?: Crop; hasPortrait?: boolean };
+export type Choice = Pick<Character, "id" | "name" | "creator"> & { crop?: Crop; hasPortrait?: boolean; rev?: string };
 export type Match = "exact" | "partial" | "different" | "unknown";
 export type Attempt = { choice: Choice; cells: { values: string[]; match: Match }[]; correct: boolean };
 export type DailyState = { date: string; number: number; endsAt: number; choices: Choice[]; attempts: Attempt[]; answer: Choice | null; paused?: boolean; elapsedMs?: number | null; hasImage?: boolean };
@@ -13,8 +13,8 @@ const paris = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year:
 const dayMs = 86_400_000;
 const dayOne = Date.parse("2026-11-25");
 
-export function choice({ id, name, creator, crop, hasPortrait }: Character): Choice {
-  return { id, name, creator, crop: hasPortrait ? crop : undefined, hasPortrait };
+export function choice({ id, name, creator, crop, hasPortrait, rev }: Character): Choice {
+  return { id, name, creator, crop: hasPortrait ? crop : undefined, hasPortrait, rev: hasPortrait ? rev : undefined };
 }
 
 export function parisDate(now: number) {
@@ -32,6 +32,9 @@ export function dailyWindow(now: number) {
   }
   return { date, number: 1 + Math.round((Date.parse(date) - dayOne) / dayMs), endsAt: end };
 }
+
+// Leaderboards fall back to the finished day while the new one is still empty.
+export const previousDate = (date: string) => new Date(Date.parse(date) - dayMs).toISOString().slice(0, 10);
 
 function mac(secret: string, domain: string, value: string) {
   return createHmac("sha256", secret).update("garticdle:v1:" + domain + ":" + value).digest("base64url");

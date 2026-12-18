@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { classicVictorySize, cropImageStyle, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
+import { classicVictorySize, cropImageStyle, portraitUrl, fieldKeys, fields, type Entry, type Field } from "@/lib/garticdle-fields";
 import { normalize } from "@/lib/garticdle-search";
 import type { Choice, DailyState } from "@/lib/garticdle";
 import { makeResultCard, type CardPlayer, type Result } from "./result-card";
@@ -14,7 +14,7 @@ type Mode = typeof modes[number];
 const navigation = ["Daily", "Leaderboards", "OC Catalogue", "My Statistics", "My OCs", "Submit an OC"] as const;
 type View = typeof navigation[number] | "Play";
 type Progress = {solved:boolean;attempts:number};
-type Board = {rows:{position:number;name:string;avatar?:string;attempts:number;elapsedMs:number;you:boolean}[];personal?:{position:number}};
+type Board = {rows:{position:number;name:string;avatar?:string;attempts:number;elapsedMs:number;you:boolean}[];personal?:{position:number};previous?:string};
 type Stats = {player:CardPlayer;modes:Record<"classic"|"pixel",{wins:number;streak:number;average:number|null}>;history:Result[]};
 type Community = {entries:Entry[];matched:number;total:number;filters:Record<Field,string[]>;page:number};
 const fieldsWithCreator = ["Creator", ...fieldKeys.map(key=>fields[key])];
@@ -23,7 +23,7 @@ const matchLabels = {different:"Different",partial:"Partial match",exact:"Match"
 const api="/api/garticdle";
 const modeKey = (mode:Mode) => mode==="Classic" ? "classic":"pixel";
 const find = (entry:Choice, query:string) => normalize(entry.name+" "+entry.creator).includes(normalize(query));
-const picture = (entry:Choice, size?:"thumb"|"portrait") => api+"/picture?id="+encodeURIComponent(entry.id)+(size?"&size="+size:"");
+const picture = portraitUrl;
 
 async function json<T>(url:string, options?:RequestInit):Promise<T> {
   const response=await fetch(url,options);
@@ -169,8 +169,9 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
           {game&&mode==="Pixel"&&game.hasImage&&!game.answer&&<Pixel state={game}/>}
           {result&&game?.answer?<><div className={`${s.victory} ${celebrate?s.celebrate:""}`}>
             <span className={s.sparkles} aria-hidden="true">✦ ✧ ✦</span><h2>Daily Solved!</h2>
+            {/* The answer is public once solved: use the resized, browser-cached portrait, not the 3000px pixel source. */}
             <Portrait oc={game.answer} image={mode==="Pixel" ? game.answer : classicPortrait??null}
-              source={mode==="Pixel" ? pixelSource(game) : undefined} size={classicVictorySize(classicPortrait?.crop)}/>
+              size={classicVictorySize((mode==="Pixel" ? game.answer : classicPortrait)?.crop)}/>
             <p>{result.rows.length} {result.rows.length===1?"guess":"guesses"}{game.elapsedMs!=null&&` · ${result.seconds.toFixed(1)} s`}</p>
             <button onClick={()=>play(mode==="Classic"?"Pixel":"Classic")}>Visit {mode==="Classic"?"Pixel":"Classic"} Daily</button>
             <div className={s.clock}>Next Daily <strong>{clock}</strong></div>
@@ -188,6 +189,7 @@ export default function Game({initialView="Daily",initialMode="Classic",initialO
           </>}
         </section>}
         {view==="Leaderboards"&&<section className={s.paper}><h1>Daily Leaderboards</h1><div className={s.tabs}>{modes.map(key=><button key={key} aria-pressed={rank===key} onClick={()=>{if(rank!==key){setBoard(undefined);setMessage("");setRank(key);}}}>{key} Daily</button>)}</div>
+          {board?.previous&&<p>No ranked results yet today. Showing yesterday&apos;s final leaderboard.</p>}
           {board?.rows.length?<div className={s.tableWrap}><table><thead><tr><th>Rank</th><th>Player</th><th>Guesses</th><th>Time</th></tr></thead><tbody>{board.rows.map(row=><tr key={row.position}><td>{row.position}</td><th scope="row">{/* eslint-disable-next-line @next/next/no-img-element -- allowlisted Twitch avatar */}
             {row.avatar&&<img className={s.rankAvatar} alt="" src={row.avatar}/>} {row.name}{row.you?" (You)":""}</th><td>{row.attempts}</td><td>{(row.elapsedMs/1000).toFixed(1)} s</td></tr>)}</tbody></table></div>:board&&<p>No ranked results yet.</p>}
           {board?.personal&&<p>Your rank · #{board.personal.position}</p>}

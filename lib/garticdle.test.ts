@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
 import test from "node:test";
 import { NextRequest } from "next/server";
-import { compare, dailyAnswer, dailyState, dailyWindow, guessDaily, nextDailyAnswer, readProgress, sealProgress } from "./garticdle";
+import { compare, dailyAnswer, dailyState, dailyWindow, guessDaily, nextDailyAnswer, previousDate, readProgress, sealProgress } from "./garticdle";
 import { searchChoices } from "./garticdle-search";
 import { centered, classicVictorySize, parseClue, parseCrop, type Entry } from "./garticdle-fields";
 
@@ -131,4 +131,12 @@ test("existing PRIVATE proxy guards the game page and API", async t => {
   assert.equal(new URL(page!.headers.get("location")!).pathname, "/waiting");
   const api = await proxy(new NextRequest(origin + "/api/garticdle"));
   assert.equal(api?.status, 401);
+});
+
+test("Leaderboard fallback day crosses months, years and DST changes", () => {
+  assert.equal(previousDate("2026-12-19"), "2026-12-18");
+  assert.equal(previousDate("2027-01-01"), "2026-12-31");
+  assert.equal(previousDate("2026-03-30"), "2026-03-29");
+  assert.equal(previousDate("2026-10-26"), "2026-10-25");
+  assert.equal(previousDate(dailyWindow(Date.parse("2026-12-18T23:07:00Z")).date), "2026-12-18");
 });

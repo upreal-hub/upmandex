@@ -32,7 +32,8 @@ export async function submissionMediaResponse(id: string, deps: Dependencies, pu
       const input={bytes,type:"image/png"};
       const load=()=>optimizeImage(input,variant);
       const result=context.access.approvedPublic?await cachedImageVariant("submission:"+id+":"+createHash("sha256").update(bytes).digest("hex")+":"+variant,load):await load();
-      if(result&&context.access.approvedPublic&&!context.access.privateSite)return revalidatedImage(result,ifNoneMatch);
+      // A submission's image is fixed when it is created, so its id names the content.
+      if(result&&context.access.approvedPublic&&!context.access.privateSite)return revalidatedImage(result,ifNoneMatch,false,true);
       return result?new Response(new Uint8Array(result.bytes),{headers:{...headers,"Content-Type":result.type}}):new Response(bytes,{headers:{...headers,"Content-Type":"image/png"}});
     };
     const url = new URL(context.image);

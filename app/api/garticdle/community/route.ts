@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { garticPlayer, sameOrigin } from "@/lib/garticdle-access";
 import { statistics } from "@/lib/garticdle-statistics";
-import { dailyWindow } from "@/lib/garticdle";
+import { dailyWindow, previousDate } from "@/lib/garticdle";
 import { leaderboard, readRun } from "@/lib/garticdle-dailies";
 import { fieldKeys, type Field } from "@/lib/garticdle-fields";
 import { normalize } from "@/lib/garticdle-search";
@@ -32,7 +32,13 @@ export async function GET(request:NextRequest) {
       return respond({...window,classic:progress(runs[0]),pixel:progress(runs[1])});
     }
     const mode=params.get("mode")==="pixel"?"pixel":"classic";
-    return respond({...window,...await leaderboard(window.date,mode,player?.id)});
+    const board=await leaderboard(window.date,mode,player?.id);
+    if (!board.rows.length) {
+      const previous=previousDate(window.date);
+      const final=await leaderboard(previous,mode,player?.id);
+      if (final.rows.length) return respond({...window,...final,previous});
+    }
+    return respond({...window,...board});
   }
   const active=(await listOCs()).filter(oc=>oc.active);
   const id=params.get("id");

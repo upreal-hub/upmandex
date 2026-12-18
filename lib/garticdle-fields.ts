@@ -7,7 +7,7 @@ export const fieldKeys = Object.keys(fields) as Field[];
 export type Clues = Partial<Record<Field, string[]>>;
 export type Crop = { x: number; y: number; zoom: number; ratio: number };
 export const centered: Crop = { x: 0, y: 0, zoom: 1, ratio: 1 };
-export type Entry = { id: string; name: string; creator: string; active: boolean; clues: Clues; crop: Crop; hasPortrait: boolean };
+export type Entry = { id: string; name: string; creator: string; active: boolean; clues: Clues; crop: Crop; hasPortrait: boolean; rev?: string };
 const aliases: Record<string, string> = { grey: "gray", n_a: "N/A", "not applicable": "N/A", "n/a": "N/A" };
 
 export function parseClue(input: string): string[] {
@@ -31,6 +31,10 @@ export function classicVictorySize(crop?: Crop) {
   const longEdge = 176 * 2 * crop.zoom * Math.max(crop.ratio, 1 / crop.ratio);
   return longEdge <= 512 ? "thumb" : "portrait";
 }
+
+// rev (row version) changes on every OC update, so a versioned resized portrait is safe to keep in the browser.
+export const portraitUrl = (oc: { id: string; rev?: string }, size?: "thumb" | "portrait") =>
+  "/api/garticdle/picture?id=" + encodeURIComponent(oc.id) + (size ? "&size=" + size + (oc.rev ? "&v=" + encodeURIComponent(oc.rev) : "") : "");
 
 export function cropImageStyle(crop: Crop) {
   return {
